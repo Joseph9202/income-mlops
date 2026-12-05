@@ -69,12 +69,27 @@ GitHub Actions.
   challenger/champion aliases; `optuna_integration` is **not** installed, so CV pruning is done
   manually with `trial.report()` / `trial.should_prune()`.
 
+## Data facts (verified against OpenML `adult` v2)
+
+- 48 842 rows, 14 features, **23.93 % positives** (11 687 `>50K`).
+- Version 2 **already publishes missing values as NaN** — there are zero literal `"?"` strings.
+  `replace_missing_markers` is kept as a defensive no-op for other versions/raw UCI files.
+- Missingness is confined to three columns: `workclass` (2 799), `occupation` (2 809),
+  `native_country` (857). These are the only `nullable=True` columns in the contract.
+- Source column `class` (`<=50K` / `>50K`) is renamed to `income` and encoded as int8 0/1.
+- Text columns are stored as pandas `string` dtype (not `category`), which round-trips through
+  parquet and validates against pandera's `str`.
+- Observed ranges: age 17-90, `education_num` 1-16, `hours_per_week` 1-99,
+  `capital_gain` 0-99 999 (top-coded), `capital_loss` 0-4 356, `fnlwgt` 12 285-1 490 400.
+- Split sizes with seed 42: train 34 188 / val 7 327 / test 7 327, prevalence 0.2393 in all
+  three. Byte-for-byte reproducible — `data/processed/split_metadata.json` records SHA-256s.
+
 ## Phase status
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Setup: uv, layout, config, tooling, Makefile | ✅ Done |
-| 1 | Problem statement, ingestion, pandera schema, split | ⬜ Pending |
+| 1 | Problem statement, ingestion, pandera schema, split | ✅ Done |
 | 2 | EDA notebook and feature decisions | ⬜ Pending |
 | 3 | Preprocessor and baselines | ⬜ Pending |
 | 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ⬜ Pending |

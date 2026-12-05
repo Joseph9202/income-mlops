@@ -23,8 +23,9 @@ setup: ## Install the locked environment and create working directories
 	@mkdir -p data/raw data/processed artifacts reports logs
 	@echo "Environment ready. Python: $$(uv run -- python -V)"
 
-data: ## Download, validate and split the dataset (Phase 1)
-	$(call TODO,1)
+data: ## Download, validate and split the dataset
+	$(PYTHON) python -m income_mlops.data.ingest
+	$(PYTHON) python -m income_mlops.data.split
 
 baseline: ## Cross-validate the dummy and logistic baselines (Phase 3)
 	$(call TODO,3)

@@ -24,13 +24,16 @@ repos:
         args: ["--fix"]
       - id: ruff-format
 
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1
+  # mypy runs inside the project's uv environment rather than an isolated one, so it sees the
+  # real installed dependencies (pandera, sklearn, mlflow, ...) and behaves exactly like
+  # `make lint`. The mirrors-mypy hook would need every new import mirrored in
+  # additional_dependencies, which silently drifts out of sync.
+  - repo: local
     hooks:
       - id: mypy
-        files: ^src/
-        args: ["--config-file=pyproject.toml"]
-        additional_dependencies:
-          - pydantic>=2.14.4
-          - pandas-stubs
-          - types-PyYAML
+        name: mypy (project environment)
+        entry: uv run -- mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+        args: ["src", "tests"]
