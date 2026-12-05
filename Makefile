@@ -1,0 +1,75 @@
+# income-mlops — single command interface for the whole project.
+# Override the configuration for any target, e.g.:  make train CONFIG=configs/config.ci.yaml
+
+CONFIG ?= configs/config.yaml
+PYTHON := uv run --
+export INCOME_MLOPS_CONFIG := $(CONFIG)
+export MLFLOW_DISABLE_AGENT_HINT := 1
+
+# Phases not implemented yet fail loudly instead of silently succeeding.
+TODO = @echo "make $@: not implemented until Phase $(1)." && exit 1
+
+.DEFAULT_GOAL := help
+.PHONY: help setup data baseline train evaluate export serve test lint format lint-fix \
+        mlflow-ui docker-build docker-up drift clean all
+
+help: ## Show available targets
+	@echo "income-mlops — available targets (CONFIG=$(CONFIG)):"
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Install the locked environment and create working directories
+	uv sync --all-groups
+	@mkdir -p data/raw data/processed artifacts reports logs
+	@echo "Environment ready. Python: $$(uv run -- python -V)"
+
+data: ## Download, validate and split the dataset (Phase 1)
+	$(call TODO,1)
+
+baseline: ## Cross-validate the dummy and logistic baselines (Phase 3)
+	$(call TODO,3)
+
+train: ## Tune and train the LightGBM model, register it as challenger (Phase 4)
+	$(call TODO,4)
+
+evaluate: ## Evaluate on test, run the quality gate, promote to champion (Phase 5)
+	$(call TODO,5)
+
+export: ## Export the champion model to artifacts/model (Phase 6)
+	$(call TODO,6)
+
+serve: ## Run the inference API locally on port 8000 (Phase 6)
+	$(call TODO,6)
+
+drift: ## Simulate traffic and build the drift report (Phase 10)
+	$(call TODO,10)
+
+test: ## Run the test suite with coverage
+	$(PYTHON) pytest
+
+lint: ## Check formatting, lint rules and types
+	$(PYTHON) ruff check .
+	$(PYTHON) ruff format --check .
+	$(PYTHON) mypy src tests
+
+format: ## Apply formatting and auto-fixable lint rules
+	$(PYTHON) ruff check --fix .
+	$(PYTHON) ruff format .
+
+lint-fix: ## Run every pre-commit hook over the whole repository
+	$(PYTHON) pre-commit run --all-files
+
+mlflow-ui: ## Open the MLflow UI on port 5000
+	$(PYTHON) mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+
+docker-build: ## Build the API image (Phase 8)
+	$(call TODO,8)
+
+docker-up: ## Start the api and mlflow services (Phase 8)
+	$(call TODO,8)
+
+clean: ## Remove caches and generated reports
+	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage htmlcov
+	find . -type d -name __pycache__ -not -path './.venv/*' -exec rm -rf {} +
+
+all: setup data baseline train evaluate export test ## Reproduce the full pipeline from scratch

@@ -1,0 +1,72 @@
+# Reduced configuration for CI smoke runs: a data sample and a handful of Optuna trials,
+# so the full pipeline runs end to end in minutes instead of hours.
+# Keep this file structurally identical to configs/config.yaml (extra="forbid" rejects drift).
+
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  artifacts_dir: artifacts
+  reports_dir: reports
+  logs_dir: logs
+
+data:
+  openml_name: adult
+  openml_version: 2
+  raw_filename: adult.parquet
+  sample_rows: 3000
+
+split:
+  train_size: 0.70
+  val_size: 0.15
+  test_size: 0.15
+  stratify: true
+
+features:
+  target: income
+  numeric: []
+  categorical: []
+  excluded: []
+  sensitive: []
+  min_frequency: 0.01
+
+baseline:
+  cv_folds: 3
+  logistic_max_iter: 1000
+  logistic_c: 1.0
+
+model:
+  n_estimators: 100
+  early_stopping_rounds: 20
+
+tuning:
+  n_trials: 3
+  cv_folds: 3
+  pruning: true
+  timeout_seconds: 600
+
+evaluation:
+  threshold_strategy: max_f1
+  # Relaxed in CI: a 3-trial model on a 3k-row sample cannot be held to the full margin.
+  pr_auc_margin: 0.0
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  baseline_experiment: income-baselines-ci
+  training_experiment: income-training-ci
+  registered_model_name: income-classifier-ci
+  challenger_alias: challenger
+  champion_alias: champion
+
+serving:
+  model_path: artifacts/model
+  max_batch_size: 1000
+  prediction_log_filename: predictions.jsonl
+
+monitoring:
+  drift_sample_size: 100
+  drift_fraction: 0.3
+  psi_bins: 10
+  psi_watch_threshold: 0.1
+  psi_drift_threshold: 0.25

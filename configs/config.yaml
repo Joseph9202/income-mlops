@@ -1,0 +1,76 @@
+# income-mlops — single source of truth for paths, seeds and hyperparameters.
+# Every value here is validated by src/income_mlops/config.py (Pydantic, extra="forbid").
+# Relative paths are resolved against the repository root, not the current directory.
+
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  artifacts_dir: artifacts
+  reports_dir: reports
+  logs_dir: logs
+
+data:
+  openml_name: adult
+  openml_version: 2
+  raw_filename: adult.parquet
+  # null = use the full dataset. configs/config.ci.yaml sets a small sample for CI.
+  sample_rows: null
+
+split:
+  train_size: 0.70
+  val_size: 0.15
+  test_size: 0.15
+  stratify: true
+
+features:
+  target: income
+  # Filled in Phase 2 from the EDA findings.
+  numeric: []
+  categorical: []
+  excluded: []
+  sensitive: []
+  # Categories rarer than this share are grouped into "infrequent" by OneHotEncoder.
+  min_frequency: 0.01
+
+baseline:
+  cv_folds: 5
+  logistic_max_iter: 1000
+  logistic_c: 1.0
+
+model:
+  n_estimators: 500
+  early_stopping_rounds: 50
+
+tuning:
+  n_trials: 30
+  cv_folds: 5
+  pruning: true
+  timeout_seconds: null
+
+evaluation:
+  # How the decision threshold is chosen on the validation set.
+  threshold_strategy: max_f1
+  # Minimum PR-AUC improvement over logistic regression required by the quality gate.
+  pr_auc_margin: 0.01
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db
+  baseline_experiment: income-baselines
+  training_experiment: income-training
+  registered_model_name: income-classifier
+  challenger_alias: challenger
+  champion_alias: champion
+
+serving:
+  model_path: artifacts/model
+  max_batch_size: 1000
+  prediction_log_filename: predictions.jsonl
+
+monitoring:
+  drift_sample_size: 500
+  drift_fraction: 0.3
+  psi_bins: 10
+  psi_watch_threshold: 0.1
+  psi_drift_threshold: 0.25

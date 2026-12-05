@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+Guidance for Claude Code (and any contributor) working in this repository.
+
+## Project
+
+**income-mlops** — binary classification: predict whether a person's annual income exceeds
+50K USD from census data (OpenML `adult`, version 2, fetched with
+`sklearn.datasets.fetch_openml`; no credentials, no manual downloads).
+
+**Business framing.** A financial institution wants to prioritise which customers to offer a
+premium product. A false positive costs one sales call; a false negative is a lost sale.
+
+**Primary metric:** PR-AUC (the classes are imbalanced).
+**Secondary:** ROC-AUC, F1, precision, recall, Brier score.
+**Success criterion:** beat logistic regression on test PR-AUC by a configurable margin.
+
+## Commands
+
+The `Makefile` is the only command interface. Every target accepts `CONFIG=`:
+
+| Command | What it does |
+| --- | --- |
+| `make setup` | `uv sync --all-groups` + create working directories |
+| `make data` | Download, validate (pandera) and split 70/15/15 |
+| `make baseline` | Cross-validate dummy + logistic baselines, log to MLflow |
+| `make train` | Optuna tuning + LightGBM training, register as `challenger` |
+| `make evaluate` | Test-set evaluation, quality gate, promote to `champion` |
+| `make export` | Copy the champion model to `artifacts/model/` |
+| `make serve` | Run the FastAPI service on port 8000 |
+| `make drift` | Simulate traffic and build the PSI drift report |
+| `make test` | `pytest` with coverage |
+| `make lint` | `ruff check` + `ruff format --check` + `mypy` |
+| `make format` | Apply ruff fixes and formatting |
+| `make all` | Full reproducible pipeline from scratch |
+| `make mlflow-ui` | MLflow UI on port 5000 |
+
+Run `make help` for the generated list. CI uses `CONFIG=configs/config.ci.yaml`
+(3 000-row sample, 3 Optuna trials).
+
+## Stack
+
+Python 3.12 managed with **uv** (`pyproject.toml` + `uv.lock`; never pip or requirements.txt).
+pandas 3 + pyarrow (parquet), scikit-learn (`Pipeline` + `ColumnTransformer`), LightGBM, Optuna,
+pandera (data contracts), MLflow 3 (tracking + Model Registry on `sqlite:///mlflow.db`),
+FastAPI + Pydantic v2 + uvicorn, pytest + pytest-cov + httpx, Docker multi-stage + compose,
+GitHub Actions.
+
+## Conventions
+
+- **Language:** code, comments, docstrings and documentation in **English**.
+- **Layout:** `src/income_mlops/`; all logic lives in modules, never in notebooks.
+  Notebooks are for EDA only (`notebooks/01_eda.ipynb`).
+- **Configuration:** everything comes from `configs/config.yaml`, validated by
+  `src/income_mlops/config.py` (Pydantic, `extra="forbid"`, frozen). No hardcoded paths, seeds
+  or hyperparameters. Load it with `load_config()`; override the file with
+  `$INCOME_MLOPS_CONFIG`.
+- **Reproducibility:** global seed **42**, taken from the config and passed explicitly to every
+  stochastic component. `make all` must work from a clean clone.
+- **Test set discipline:** `data/processed/test.parquet` is used **once**, in the final
+  evaluation. Never for tuning, threshold selection or feature choices — those use train/val.
+- **Style:** type hints everywhere, short testable functions, brief Google-style docstrings,
+  `logging` via `income_mlops.logging_setup` (ruff's `T20` bans `print`).
+- **Quality gates:** ruff and mypy clean; test coverage ≥ 80 % (enforced from Phase 7).
+- **Commits:** Conventional Commits, one commit per phase.
+- **Library APIs:** verify against the installed version before use; do not guess parameters.
+  Already verified here: `import pandera.pandas as pa`; `mlflow.sklearn.log_model(..., name=)`
+  (`artifact_path` is deprecated); `MlflowClient.set_registered_model_alias` for
+  challenger/champion aliases; `optuna_integration` is **not** installed, so CV pruning is done
+  manually with `trial.report()` / `trial.should_prune()`.
+
+## Phase status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Setup: uv, layout, config, tooling, Makefile | ✅ Done |
+| 1 | Problem statement, ingestion, pandera schema, split | ⬜ Pending |
+| 2 | EDA notebook and feature decisions | ⬜ Pending |
+| 3 | Preprocessor and baselines | ⬜ Pending |
+| 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ⬜ Pending |
+| 5 | Evaluation, fairness slices, quality gate (`champion`) | ⬜ Pending |
+| 6 | Model export and FastAPI service | ⬜ Pending |
+| 7 | Full test suite, 80 % coverage gate | ⬜ Pending |
+| 8 | Docker multi-stage + compose | ⬜ Pending |
+| 9 | GitHub Actions CI | ⬜ Pending |
+| 10 | Drift monitoring (PSI) | ⬜ Pending |
+| 11 | README, model card, ADRs | ⬜ Pending |

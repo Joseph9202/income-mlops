@@ -1,0 +1,129 @@
+[project]
+name = "income-mlops"
+version = "0.1.0"
+description = "End-to-end MLOps project predicting whether annual income exceeds 50K USD from census data."
+readme = "README.md"
+authors = [
+    { name = "Jose Luis Orozco", email = "joselulogo2@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.2",
+    "httpx>=0.29.0",
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.11.2",
+    "mlflow>=3.18.0",
+    "numpy>=2.5.5",
+    "optuna>=5.1.0",
+    "pandas>=3.1.2",
+    "pandera[pandas]>=0.36.0",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+    "scikit-learn>=1.9.1",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.6.7",
+    "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "seaborn>=0.13.2",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+# ----------------------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = [".venv", "data", "artifacts", "mlruns"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "ANN",  # flake8-annotations (type hints are mandatory in src/)
+    "D",    # pydocstyle (docstrings are mandatory in src/)
+    "RUF",  # ruff-specific rules
+    "T20",  # flake8-print (logging instead of print)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests and notebooks are exploratory: no docstring or annotation requirements.
+"tests/**" = ["D", "ANN"]
+"notebooks/**" = ["D", "ANN", "T20", "E402"]
+"**/__init__.py" = ["D104"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+# ----------------------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+pretty = true
+exclude = ["^\\.venv/", "^notebooks/"]
+
+[[tool.mypy.overrides]]
+# Test code stays readable: no mandatory annotations on fixtures and test functions.
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+# Third-party libraries that ship no type information.
+module = ["lightgbm.*", "mlflow.*", "optuna.*", "seaborn.*", "sklearn.*"]
+ignore_missing_imports = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# ----------------------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--cov=src/income_mlops",
+    "--cov-report=term-missing",
+]
+filterwarnings = ["error::DeprecationWarning:income_mlops.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/income_mlops"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
+# NOTE: `fail_under = 80` is enabled in Phase 7, once the full test suite exists.
