@@ -23,6 +23,7 @@ The `Makefile` is the only command interface. Every target accepts `CONFIG=`:
 | --- | --- |
 | `make setup` | `uv sync --all-groups` + create working directories |
 | `make data` | Download, validate (pandera) and split 70/15/15 |
+| `make eda` | Re-execute `notebooks/01_eda.ipynb` in place |
 | `make baseline` | Cross-validate dummy + logistic baselines, log to MLflow |
 | `make train` | Optuna tuning + LightGBM training, register as `challenger` |
 | `make evaluate` | Test-set evaluation, quality gate, promote to `champion` |
@@ -84,13 +85,35 @@ GitHub Actions.
 - Split sizes with seed 42: train 34 188 / val 7 327 / test 7 327, prevalence 0.2393 in all
   three. Byte-for-byte reproducible — `data/processed/split_metadata.json` records SHA-256s.
 
+## Feature decisions (Phase 2, from `train` only)
+
+10 model features; see `docs/eda_summary.md` for the finding behind each.
+
+- **numeric:** `age`, `education_num`, `hours_per_week`, `capital_gain`, `capital_loss`
+- **categorical:** `workclass`, `marital_status`, `occupation`, `relationship`, `native_country`
+- **excluded:** `fnlwgt` (census sampling weight, corr -0.009), `education` (1:1 duplicate of
+  `education_num`), `sex` and `race` (normative exclusion)
+- **sensitive (reporting only):** `sex`, `race`
+
+Two findings worth remembering:
+
+- `relationship` is a **near-perfect proxy for `sex`** (`Husband` 100 % male, `Wife` 99.9 %
+  female), so excluding `sex` is not sex-blindness. The project measures per-group metrics in
+  Phase 5 instead of claiming fairness by omission.
+- **Missingness is informative and nested**: every row missing `workclass` also misses
+  `occupation` (1 983 rows), and their positive rate is 0.097 vs 0.248. `most_frequent`
+  imputation destroys that signal — flagged as the top modelling improvement, not yet applied.
+
+Figures use `src/income_mlops/plotting.py` (validated colourblind-safe palette), shared by the
+notebook and the Phase 5 reports.
+
 ## Phase status
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Setup: uv, layout, config, tooling, Makefile | ✅ Done |
 | 1 | Problem statement, ingestion, pandera schema, split | ✅ Done |
-| 2 | EDA notebook and feature decisions | ⬜ Pending |
+| 2 | EDA notebook and feature decisions | ✅ Done |
 | 3 | Preprocessor and baselines | ⬜ Pending |
 | 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ⬜ Pending |
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ⬜ Pending |

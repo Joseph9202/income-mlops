@@ -10,7 +10,7 @@ export MLFLOW_DISABLE_AGENT_HINT := 1
 TODO = @echo "make $@: not implemented until Phase $(1)." && exit 1
 
 .DEFAULT_GOAL := help
-.PHONY: help setup data baseline train evaluate export serve test lint format lint-fix \
+.PHONY: help setup data eda baseline train evaluate export serve test lint format lint-fix \
         mlflow-ui docker-build docker-up drift clean all
 
 help: ## Show available targets
@@ -26,6 +26,9 @@ setup: ## Install the locked environment and create working directories
 data: ## Download, validate and split the dataset
 	$(PYTHON) python -m income_mlops.data.ingest
 	$(PYTHON) python -m income_mlops.data.split
+
+eda: ## Re-execute the EDA notebook in place (figures are committed with it)
+	$(PYTHON) jupyter nbconvert --execute --inplace notebooks/01_eda.ipynb
 
 baseline: ## Cross-validate the dummy and logistic baselines (Phase 3)
 	$(call TODO,3)

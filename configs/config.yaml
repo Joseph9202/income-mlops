@@ -26,12 +26,31 @@ split:
 
 features:
   target: income
-  # Filled in Phase 2 from the EDA findings.
-  numeric: []
-  categorical: []
-  excluded: []
-  sensitive: []
+  # ---------------------------------------------------------------- EDA decisions (Phase 2)
+  # See docs/eda_summary.md for the finding behind each line.
+  numeric:
+    - age              # non-monotonic signal: rises to 45-55, then falls
+    - education_num    # ordinal, monotonic; replaces the redundant `education`
+    - hours_per_week   # non-monotonic: peaks at 50-60 h
+    - capital_gain     # 92% zeros, but a 3x lift when non-zero
+    - capital_loss     # 95% zeros, but a 2x lift when non-zero
+  categorical:
+    - workclass        # 0%-55% positive rate; 5.8% missing
+    - marital_status   # 4%-45%, strongest categorical signal
+    - occupation       # 1%-48%; 5.8% missing
+    - relationship     # 2%-47%; note: near-perfect proxy for `sex`
+    - native_country   # long tail folded by min_frequency
+  excluded:
+    - fnlwgt           # census sampling weight, not a person attribute (corr -0.009)
+    - education        # perfectly redundant with education_num (1:1 mapping)
+    - sex              # normative exclusion; kept for the fairness analysis
+    - race             # normative exclusion; kept for the fairness analysis
+  # Not model inputs: used only to report per-group metrics in Phase 5.
+  sensitive:
+    - sex
+    - race
   # Categories rarer than this share are grouped into "infrequent" by OneHotEncoder.
+  # 39 of 41 native_country categories fall below 1%.
   min_frequency: 0.01
 
 baseline:
