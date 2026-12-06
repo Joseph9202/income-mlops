@@ -107,6 +107,26 @@ Two findings worth remembering:
 Figures use `src/income_mlops/plotting.py` (validated colourblind-safe palette), shared by the
 notebook and the Phase 5 reports.
 
+## Baseline results (Phase 3, 5-fold CV on `train`)
+
+| Model | PR-AUC | ROC-AUC | F1 |
+| --- | --- | --- | --- |
+| Dummy (prior) | 0.2393 ± 0.0001 | 0.5000 | 0.0000 |
+| Logistic regression | **0.7607 ± 0.0071** | 0.9031 | 0.6560 |
+
+The dummy scores exactly the prevalence, as it must. **LightGBM has to beat PR-AUC 0.7607** by
+`evaluation.pr_auc_margin` on test for the Phase 5 gate to pass.
+
+Two implementation facts worth remembering:
+
+- pandas `string` dtype breaks `SimpleImputer` (`TypeError: boolean value of NA is ambiguous`,
+  because sklearn tests gaps with `X != X` and `pd.NA` is not booleanizable). The categorical
+  branch starts with `normalize_text_dtypes`, a module-level function wrapped in
+  `FunctionTransformer` so the pipeline stays picklable for the Phase 6 export.
+- CV uses `CV_SCORERS` (explicit `make_scorer(..., zero_division=0)`), not scikit-learn's
+  string scorer names, so cross-validated metrics match `compute_metrics` exactly. Otherwise
+  the Phase 5 baseline-vs-candidate comparison would mix two slightly different definitions.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -114,7 +134,7 @@ notebook and the Phase 5 reports.
 | 0 | Setup: uv, layout, config, tooling, Makefile | ✅ Done |
 | 1 | Problem statement, ingestion, pandera schema, split | ✅ Done |
 | 2 | EDA notebook and feature decisions | ✅ Done |
-| 3 | Preprocessor and baselines | ⬜ Pending |
+| 3 | Preprocessor and baselines | ✅ Done |
 | 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ⬜ Pending |
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ⬜ Pending |
 | 6 | Model export and FastAPI service | ⬜ Pending |

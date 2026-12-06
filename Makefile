@@ -30,8 +30,8 @@ data: ## Download, validate and split the dataset
 eda: ## Re-execute the EDA notebook in place (figures are committed with it)
 	$(PYTHON) jupyter nbconvert --execute --inplace notebooks/01_eda.ipynb
 
-baseline: ## Cross-validate the dummy and logistic baselines (Phase 3)
-	$(call TODO,3)
+baseline: ## Cross-validate the dummy and logistic baselines
+	$(PYTHON) python -m income_mlops.models.baseline
 
 train: ## Tune and train the LightGBM model, register it as challenger (Phase 4)
 	$(call TODO,4)
