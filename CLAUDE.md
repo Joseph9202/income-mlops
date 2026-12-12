@@ -184,6 +184,31 @@ run's artifact path (`list_artifacts(run_id)` is empty). The registry must use t
 `models:/<model_id>` URI returned by `log_model`; a hand-built `runs:/<run_id>/model` works by
 mapping but breaks when the artifact root and the tracking DB disagree.
 
+## Serving (Phase 6)
+
+`make export` reads the `champion` alias **once** and writes a self-contained directory:
+
+```
+artifacts/model/model.joblib   1.3 MB — the fitted sklearn pipeline
+artifacts/model/metadata.json  version, threshold, test metrics, data SHA-256s, timestamp
+```
+
+**The API never imports MLflow.** The artifact is joblib, not the MLflow model format, so the
+serving container needs only sklearn + lightgbm + pandas + fastapi. A test asserts this by
+monkeypatching `mlflow.sklearn.load_model` to raise and then loading and predicting anyway.
+
+Endpoints: `GET /health` (200 + `degraded` when no model, so a container does not crash-loop),
+`GET /model-info`, `POST /predict`, `POST /predict/batch` (≤ `serving.max_batch_size`).
+Model path is `$MODEL_PATH`, falling back to `serving.model_path`.
+
+`serving/schemas.py` imports its ranges and category Literals from `data/schema.py`, so the
+API's notion of a valid record cannot drift from the pandera contract. `sex` and `race` are not
+part of the API surface at all; `extra="forbid"` rejects them with 422.
+
+Verified against a real uvicorn server: high-earner profile → 0.9989, low-earner → 0.0015,
+`age: 5` → 422, `X-Request-ID` echoed, JSON logs with `duration_ms`, and
+`logs/predictions.jsonl` appended per prediction (the Phase 10 drift input).
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -194,7 +219,7 @@ mapping but breaks when the artifact root and the tracking DB disagree.
 | 3 | Preprocessor and baselines | ✅ Done |
 | 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ✅ Done |
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ✅ Done |
-| 6 | Model export and FastAPI service | ⬜ Pending |
+| 6 | Model export and FastAPI service | ✅ Done |
 | 7 | Full test suite, 80 % coverage gate | ⬜ Pending |
 | 8 | Docker multi-stage + compose | ⬜ Pending |
 | 9 | GitHub Actions CI | ⬜ Pending |

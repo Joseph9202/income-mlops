@@ -39,11 +39,11 @@ train: ## Tune and train the LightGBM model, register it as challenger
 evaluate: ## Evaluate on test, run the quality gate, promote to champion
 	$(PYTHON) python -m income_mlops.models.evaluate
 
-export: ## Export the champion model to artifacts/model (Phase 6)
-	$(call TODO,6)
+export: ## Export the champion model to artifacts/model
+	$(PYTHON) python -m income_mlops.models.export
 
-serve: ## Run the inference API locally on port 8000 (Phase 6)
-	$(call TODO,6)
+serve: ## Run the inference API locally on port 8000
+	$(PYTHON) uvicorn income_mlops.serving.app:app --host 0.0.0.0 --port 8000
 
 drift: ## Simulate traffic and build the drift report (Phase 10)
 	$(call TODO,10)

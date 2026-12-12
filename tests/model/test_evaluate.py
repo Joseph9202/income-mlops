@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -23,7 +22,6 @@ from income_mlops.models.evaluate import (
     segment_metrics,
     select_threshold,
 )
-from income_mlops.models.train import train
 from tests.data.conftest import make_adult_frame
 
 
@@ -214,42 +212,6 @@ def test_small_groups_are_excluded_from_the_max_gap() -> None:
 
 
 # --------------------------------------------------------------------------- end to end
-
-
-@pytest.fixture
-def trained_config(default_config: Config, tmp_path: Path) -> Config:
-    """A tiny trained challenger, with its own MLflow backend and output directories."""
-    config = default_config.model_copy(
-        update={
-            "tuning": default_config.tuning.model_copy(
-                update={"n_trials": 2, "cv_folds": 2, "pruning": False}
-            ),
-            "model": default_config.model.model_copy(
-                update={"n_estimators": 30, "early_stopping_rounds": 5}
-            ),
-            "evaluation": default_config.evaluation.model_copy(
-                update={"permutation_repeats": 1, "min_segment_size": 5, "pr_auc_margin": 0.0}
-            ),
-            "mlflow": default_config.mlflow.model_copy(
-                update={"tracking_uri": f"sqlite:///{tmp_path / 'mlflow.db'}"}
-            ),
-            "paths": default_config.paths.model_copy(
-                update={
-                    "processed_dir": tmp_path / "processed",
-                    "reports_dir": tmp_path / "reports",
-                    "artifacts_dir": tmp_path / "artifacts",
-                }
-            ),
-        }
-    )
-    for name, seed in (("train", 1), ("val", 2), ("test", 3)):
-        path = config.processed_path(name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        make_adult_frame(n_rows=400 if name == "train" else 200, seed=seed).to_parquet(
-            path, index=False
-        )
-    train(config)
-    return config
 
 
 def test_run_evaluation_writes_every_artifact(trained_config: Config) -> None:

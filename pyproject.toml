@@ -10,6 +10,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "joblib>=1.6.0",
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
     "mlflow>=3.18.0",
@@ -94,7 +95,7 @@ disallow_untyped_decorators = false
 
 [[tool.mypy.overrides]]
 # Third-party libraries that ship no type information.
-module = ["lightgbm.*", "mlflow.*", "optuna.*", "seaborn.*", "sklearn.*"]
+module = ["joblib.*", "lightgbm.*", "mlflow.*", "optuna.*", "seaborn.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
