@@ -33,8 +33,8 @@ eda: ## Re-execute the EDA notebook in place (figures are committed with it)
 baseline: ## Cross-validate the dummy and logistic baselines
 	$(PYTHON) python -m income_mlops.models.baseline
 
-train: ## Tune and train the LightGBM model, register it as challenger (Phase 4)
-	$(call TODO,4)
+train: ## Tune and train the LightGBM model, register it as challenger
+	$(PYTHON) python -m income_mlops.models.train
 
 evaluate: ## Evaluate on test, run the quality gate, promote to champion (Phase 5)
 	$(call TODO,5)

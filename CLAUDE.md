@@ -127,6 +127,35 @@ Two implementation facts worth remembering:
   string scorer names, so cross-validated metrics match `compute_metrics` exactly. Otherwise
   the Phase 5 baseline-vs-candidate comparison would mix two slightly different definitions.
 
+## Tuned model (Phase 4, 30 trials, 5-fold CV on `train`)
+
+| | PR-AUC | ROC-AUC | F1 | Brier |
+| --- | --- | --- | --- | --- |
+| Logistic regression (CV) | 0.7607 | 0.9031 | 0.6560 | — |
+| **LightGBM (CV)** | **0.8275** | — | — | — |
+| LightGBM (validation) | 0.8314 | 0.9300 | 0.7100 | 0.0870 |
+
+30 trials, **9 pruned**, ~6.5 min on the full dataset. Best params: `learning_rate` 0.0293,
+`num_leaves` 24, `max_depth` 10; early stopping halted the final fit at iteration 478 of 500.
+Registered as `income-classifier` v1, alias `challenger`.
+
+The CV gap over logistic regression is **+0.067 PR-AUC**, far above
+`evaluation.pr_auc_margin` (0.01) — but the gate is decided on **test**, in Phase 5.
+
+Implementation facts:
+
+- **MLflow 3 serialises sklearn models with `skops`, not pickle.** skops refuses to load types
+  it is not told to trust, so `log_model` is called with `skops_trusted_types`
+  (`SKOPS_TRUSTED_TYPES` in `train.py`). Keeping skops preserves the protection — falling back
+  to pickle would not — and makes the pipeline's non-standard contents auditable in one place.
+- **Pruning is manual** (`trial.report(running_mean, step=fold)` + `should_prune()`), since
+  `optuna_integration` is absent. It prunes on exactly the quantity being optimised.
+- **Early stopping needs pre-transformed data**, so `fit_final_pipeline` fits the preprocessor
+  on train, transforms val, fits LightGBM with `eval_set`, then assembles the `Pipeline`. No
+  validation statistic enters the preprocessor — val decides only when to stop adding trees.
+- `ModelVersion.version` is an `int`; the registry helpers return `str` because versions end up
+  in JSON metadata and `models:/` URIs.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -135,7 +164,7 @@ Two implementation facts worth remembering:
 | 1 | Problem statement, ingestion, pandera schema, split | ✅ Done |
 | 2 | EDA notebook and feature decisions | ✅ Done |
 | 3 | Preprocessor and baselines | ✅ Done |
-| 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ⬜ Pending |
+| 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ✅ Done |
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ⬜ Pending |
 | 6 | Model export and FastAPI service | ⬜ Pending |
 | 7 | Full test suite, 80 % coverage gate | ⬜ Pending |
