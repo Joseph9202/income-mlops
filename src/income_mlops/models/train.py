@@ -333,14 +333,14 @@ def train(config: Config) -> dict[str, Any]:
         )
 
         signature = infer_signature(val_features, val_probabilities)
-        mlflow.sklearn.log_model(
+        model_info = mlflow.sklearn.log_model(
             pipeline,
             name="model",
             signature=signature,
             input_example=val_features.head(INPUT_EXAMPLE_ROWS),
             skops_trusted_types=SKOPS_TRUSTED_TYPES,
         )
-        version = register_challenger(config, parent_run.info.run_id)
+        version = register_challenger(config, model_info.model_uri, parent_run.info.run_id)
 
     logger.info(
         "Validation %s = %.4f (roc_auc %.4f, brier %.4f) | registered version %s as '%s'",

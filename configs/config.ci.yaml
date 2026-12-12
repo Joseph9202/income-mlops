@@ -67,9 +67,16 @@ tuning:
   timeout_seconds: 600
 
 evaluation:
+  # How the decision threshold is chosen on the validation set.
   threshold_strategy: max_f1
   # Relaxed in CI: a 3-trial model on a 3k-row sample cannot be held to the full margin.
   pr_auc_margin: 0.0
+  permutation_repeats: 2
+  calibration_bins: 10
+  # Age segment edges for the fairness report (same bins as the EDA notebook).
+  age_bins: [16, 25, 35, 45, 55, 65, 90]
+  # Segments below this size are reported but excluded from the max-gap statistic.
+  min_segment_size: 5
 
 mlflow:
   tracking_uri: sqlite:///mlflow.db

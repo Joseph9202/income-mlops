@@ -36,8 +36,8 @@ baseline: ## Cross-validate the dummy and logistic baselines
 train: ## Tune and train the LightGBM model, register it as challenger
 	$(PYTHON) python -m income_mlops.models.train
 
-evaluate: ## Evaluate on test, run the quality gate, promote to champion (Phase 5)
-	$(call TODO,5)
+evaluate: ## Evaluate on test, run the quality gate, promote to champion
+	$(PYTHON) python -m income_mlops.models.evaluate
 
 export: ## Export the champion model to artifacts/model (Phase 6)
 	$(call TODO,6)

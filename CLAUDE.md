@@ -156,6 +156,34 @@ Implementation facts:
 - `ModelVersion.version` is an `int`; the registry helpers return `str` because versions end up
   in JSON metadata and `models:/` URIs.
 
+## Test results (Phase 5 — test read exactly once)
+
+Threshold **0.3510**, chosen on validation by `max_f1` and frozen before test was read.
+
+| Metric | LightGBM | Logistic regression | Difference |
+| --- | --- | --- | --- |
+| **PR-AUC** | **0.8379** | 0.7694 | **+0.0686** ✅ |
+| ROC-AUC | 0.9316 | 0.9058 | +0.0257 ✅ |
+| F1 | 0.7343 | 0.6880 | +0.0464 ✅ |
+| Precision | 0.6952 | 0.6113 | +0.0840 ✅ |
+| Recall | 0.7781 | 0.7867 | -0.0086 ❌ |
+| Brier | 0.0856 | 0.1015 | -0.0159 ✅ |
+
+**Quality gate PASSED** (+0.0686 ≥ 0.0100 margin) → version 1 promoted to `champion`.
+Confusion matrix: 1 364 TP, 389 FN (lost sales), 598 FP (wasted calls), 4 976 TN.
+
+Largest fairness gaps (groups ≥ 50 test rows): `age_group` predicted-rate 0.473,
+`race` precision 0.275, `sex` predicted-rate 0.239 (male 34.8 % vs female 10.9 %, against
+actual rates of 30.5 % and 10.9 %). Full tables in `reports/evaluation.md`.
+
+Permutation importance on test: `capital_gain` 0.261, `marital_status` 0.135,
+`education_num` 0.068, `age` 0.058 — the rest below 0.04.
+
+Implementation fact: **MLflow 3 stores logged models as first-class entities**, not under the
+run's artifact path (`list_artifacts(run_id)` is empty). The registry must use the
+`models:/<model_id>` URI returned by `log_model`; a hand-built `runs:/<run_id>/model` works by
+mapping but breaks when the artifact root and the tracking DB disagree.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -165,7 +193,7 @@ Implementation facts:
 | 2 | EDA notebook and feature decisions | ✅ Done |
 | 3 | Preprocessor and baselines | ✅ Done |
 | 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ✅ Done |
-| 5 | Evaluation, fairness slices, quality gate (`champion`) | ⬜ Pending |
+| 5 | Evaluation, fairness slices, quality gate (`champion`) | ✅ Done |
 | 6 | Model export and FastAPI service | ⬜ Pending |
 | 7 | Full test suite, 80 % coverage gate | ⬜ Pending |
 | 8 | Docker multi-stage + compose | ⬜ Pending |

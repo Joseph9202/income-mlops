@@ -19,16 +19,22 @@ from income_mlops.logging_setup import get_logger
 
 logger = get_logger(__name__)
 
-#: Sub-path under a run's artifacts where the sklearn pipeline is logged.
+#: Name given to the logged model inside a run.
 MODEL_ARTIFACT_NAME = "model"
 
 
-def register_model_version(config: Config, run_id: str) -> str:
-    """Register a run's logged model as a new version.
+def register_model_version(config: Config, model_uri: str, run_id: str | None = None) -> str:
+    """Register an already-logged model as a new version.
+
+    ``model_uri`` must be the URI MLflow returned from ``log_model`` (``models:/<model_id>``).
+    MLflow 3 stores logged models as first-class entities rather than under the run's artifact
+    path — ``MlflowClient.list_artifacts(run_id)`` is empty — so a hand-built
+    ``runs:/<run_id>/model`` string is not a reliable source.
 
     Args:
         config: Validated project configuration.
-        run_id: The MLflow run holding the logged model.
+        model_uri: The URI returned by ``mlflow.sklearn.log_model``.
+        run_id: Optional run id, recorded for lineage.
 
     Returns:
         The new version number, as a string.
@@ -42,12 +48,8 @@ def register_model_version(config: Config, run_id: str) -> str:
         )
         logger.info("Created registered model '%s'", name)
 
-    version = client.create_model_version(
-        name=name,
-        source=f"runs:/{run_id}/{MODEL_ARTIFACT_NAME}",
-        run_id=run_id,
-    )
-    logger.info("Registered '%s' version %s from run %s", name, version.version, run_id)
+    version = client.create_model_version(name=name, source=model_uri, run_id=run_id)
+    logger.info("Registered '%s' version %s from %s", name, version.version, model_uri)
     return str(version.version)
 
 
@@ -63,17 +65,18 @@ def set_alias(config: Config, alias: str, version: str) -> None:
     logger.info("Alias '%s' -> %s version %s", alias, config.mlflow.registered_model_name, version)
 
 
-def register_challenger(config: Config, run_id: str) -> str:
+def register_challenger(config: Config, model_uri: str, run_id: str | None = None) -> str:
     """Register a freshly trained model and mark it as the challenger.
 
     Args:
         config: Validated project configuration.
-        run_id: The MLflow run holding the logged model.
+        model_uri: The URI returned by ``mlflow.sklearn.log_model``.
+        run_id: Optional run id, recorded for lineage.
 
     Returns:
         The registered version number.
     """
-    version = register_model_version(config, run_id)
+    version = register_model_version(config, model_uri, run_id)
     set_alias(config, config.mlflow.challenger_alias, version)
     return version
 

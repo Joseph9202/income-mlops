@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Literal
 
@@ -109,10 +110,26 @@ class TuningConfig(_Base):
 
 
 class EvaluationConfig(_Base):
-    """Threshold selection and the quality gate margin."""
+    """Threshold selection, reporting detail and the quality gate margin."""
 
     threshold_strategy: ThresholdStrategy = "max_f1"
     pr_auc_margin: float = Field(ge=0.0)
+    permutation_repeats: int = Field(default=5, ge=1)
+    calibration_bins: int = Field(default=10, ge=2)
+    #: Bin edges for the age segments in the fairness report.
+    age_bins: tuple[int, ...] = (16, 25, 35, 45, 55, 65, 90)
+    #: Segments smaller than this are reported but excluded from the max-gap statistic,
+    #: because a handful of rows produces meaningless rates.
+    min_segment_size: int = Field(default=50, ge=1)
+
+    @model_validator(mode="after")
+    def _age_bins_must_be_increasing(self) -> EvaluationConfig:
+        """Reject bin edges that are not strictly increasing."""
+        edges = self.age_bins
+        if len(edges) < 2 or any(a >= b for a, b in pairwise(edges)):
+            msg = f"age_bins must be strictly increasing with at least 2 edges, got {edges}"
+            raise ValueError(msg)
+        return self
 
 
 class MlflowConfig(_Base):
