@@ -120,3 +120,26 @@ def test_model_features_concatenates_numeric_then_categorical(
     payload["features"] |= {"numeric": ["age"], "categorical": ["workclass"]}
     config = load_config(_write(tmp_path, payload))
     assert config.features.model_features == ("age", "workclass")
+
+
+@pytest.mark.parametrize(
+    "bad_bins",
+    [
+        [16, 25, 25, 90],  # not strictly increasing
+        [90, 25, 16],  # decreasing
+        [40],  # a single edge defines no bin
+    ],
+)
+def test_invalid_age_bins_are_rejected(
+    tmp_path: Path, raw_config: dict[str, Any], bad_bins: list[int]
+) -> None:
+    payload = copy.deepcopy(raw_config)
+    payload["evaluation"]["age_bins"] = bad_bins
+    with pytest.raises(ValidationError, match="strictly increasing"):
+        load_config(_write(tmp_path, payload))
+
+
+def test_valid_age_bins_are_accepted(tmp_path: Path, raw_config: dict[str, Any]) -> None:
+    payload = copy.deepcopy(raw_config)
+    payload["evaluation"]["age_bins"] = [16, 40, 90]
+    assert load_config(_write(tmp_path, payload)).evaluation.age_bins == (16, 40, 90)

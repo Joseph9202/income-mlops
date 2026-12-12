@@ -27,10 +27,6 @@ NEGATIVE_LABEL = "<=50K"
 FALLBACK_THRESHOLD = 0.5
 
 
-class ModelNotLoadedError(RuntimeError):
-    """Raised when a prediction is requested before the model is available."""
-
-
 class Predictor:
     """A loaded pipeline plus the decision threshold chosen on validation."""
 

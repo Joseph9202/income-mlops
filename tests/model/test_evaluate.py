@@ -277,3 +277,21 @@ def test_evaluate_model_returns_probabilities_and_confusion(trained_config: Conf
     assert probabilities.shape == (len(features),)
     assert sum(evaluation.confusion.values()) == len(features)
     assert evaluation.threshold == 0.5
+
+
+def test_nothing_is_promoted_when_the_gate_fails(
+    trained_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The champion alias must stay untouched when the candidate does not earn it."""
+    from mlflow.exceptions import MlflowException
+
+    from income_mlops.models import evaluate as module
+    from income_mlops.models.registry import get_version_by_alias
+
+    monkeypatch.setattr(module, "passes_quality_gate", lambda *args: False)
+    summary = run_evaluation(trained_config)
+
+    assert summary["quality_gate_passed"] is False
+    assert summary["promoted_to"] is None
+    with pytest.raises(MlflowException):
+        get_version_by_alias(trained_config, trained_config.mlflow.champion_alias)

@@ -98,3 +98,19 @@ def test_export_is_independent_of_mlflow_after_the_fact(
 
     predictor = Predictor.load(directory)
     assert predictor.predict(_records(2))
+
+
+def test_export_tolerates_missing_optional_reports(
+    evaluated_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing evaluation report degrades metadata, it does not block the export.
+
+    The threshold is the one artifact whose absence is fatal (serving would silently fall back
+    to 0.5); everything else is provenance that can be absent without changing a prediction.
+    """
+    (evaluated_config.paths.reports_dir / "evaluation.json").unlink()
+    metadata = build_metadata(evaluated_config, "1")
+
+    assert metadata["threshold"] is not None
+    assert metadata["test_metrics"] == {}
+    assert metadata["quality_gate_passed"] is None

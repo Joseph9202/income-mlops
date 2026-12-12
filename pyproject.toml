@@ -127,4 +127,5 @@ exclude_also = [
     "raise NotImplementedError",
     "if __name__ == .__main__.:",
 ]
-# NOTE: `fail_under = 80` is enabled in Phase 7, once the full test suite exists.
+# The project's quality gate for tests. `make test` and CI fail below this.
+fail_under = 80

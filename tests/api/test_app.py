@@ -246,3 +246,29 @@ def test_openapi_documents_the_endpoints_and_examples(client: TestClient) -> Non
     assert "examples" in request_schema
     # The allowed categories must be documented, not just validated.
     assert "Never-married" in json.dumps(schema["components"]["schemas"])
+
+
+def test_configured_batch_limit_is_enforced(
+    client: TestClient, valid_record: dict[str, object]
+) -> None:
+    """The route enforces `serving.max_batch_size`, which can be stricter than the schema cap.
+
+    The Pydantic bound (1000) documents the hard ceiling in OpenAPI; the configured limit is
+    what an operator actually tunes, so both have to be honoured.
+    """
+    from income_mlops.serving.app import app
+
+    original = app.state.config
+    app.state.config = original.model_copy(
+        update={"serving": original.serving.model_copy(update={"max_batch_size": 2})}
+    )
+    try:
+        assert (
+            client.post("/predict/batch", json={"records": [valid_record] * 2}).status_code
+            == HTTP_OK
+        )
+        response = client.post("/predict/batch", json={"records": [valid_record] * 3})
+        assert response.status_code == HTTP_UNPROCESSABLE
+        assert "exceeds the limit of 2" in response.json()["detail"]
+    finally:
+        app.state.config = original

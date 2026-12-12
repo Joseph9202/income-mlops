@@ -16,11 +16,27 @@ from income_mlops.logging_setup import get_logger
 logger = get_logger(__name__)
 
 
+def resolve_tracking_uri(uri: str) -> str:
+    """Make a relative SQLite tracking URI absolute.
+
+    `sqlite:///mlflow.db` is relative to the working directory, so running `make train` from a
+    subdirectory would silently create a second database. Anchoring it to the repository root
+    means every command writes to the same place. Any other URI is returned untouched.
+
+    Args:
+        uri: The configured tracking URI.
+
+    Returns:
+        The URI MLflow should use.
+    """
+    prefix = "sqlite:///"
+    if uri.startswith(prefix) and not uri.startswith(f"{prefix}/"):
+        return f"{prefix}{project_root() / uri.removeprefix(prefix)}"
+    return uri
+
+
 def setup_mlflow(config: Config, experiment: str) -> str:
     """Point MLflow at the configured backend and select an experiment.
-
-    A relative SQLite URI is resolved against the repository root, so runs land in the same
-    `mlflow.db` whatever the current working directory is.
 
     Args:
         config: Validated project configuration.
@@ -29,11 +45,7 @@ def setup_mlflow(config: Config, experiment: str) -> str:
     Returns:
         The experiment id.
     """
-    uri = config.mlflow.tracking_uri
-    prefix = "sqlite:///"
-    if uri.startswith(prefix) and not uri.startswith(f"{prefix}/"):
-        uri = f"{prefix}{project_root() / uri.removeprefix(prefix)}"
-
+    uri = resolve_tracking_uri(config.mlflow.tracking_uri)
     mlflow.set_tracking_uri(uri)
     experiment_info = mlflow.set_experiment(experiment)
     logger.info("MLflow tracking at %s, experiment '%s'", uri, experiment)

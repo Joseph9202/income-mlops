@@ -54,15 +54,29 @@ def make_adult_frame(n_rows: int = 200, *, seed: int = 42) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     education = rng.choice(EDUCATION_CATEGORIES, size=n_rows)
     hours = rng.integers(1, 100, size=n_rows)
+    age = rng.integers(17, 91, size=n_rows)
+    capital_gain = rng.integers(0, 5_000, size=n_rows)
     education_num = np.array([_EDUCATION_NUM[level] for level in education])
 
-    # A monotonic signal plus noise, thresholded to roughly a 25% positive rate.
-    score = 0.18 * education_num + 0.03 * hours + rng.normal(0, 0.5, size=n_rows)
+    # The signal deliberately mirrors the two properties the real dataset showed in Phase 2:
+    # a monotonic education effect that a linear model handles, plus an inverted-U age effect
+    # and a threshold effect on capital gains that it cannot. Without the non-linear terms,
+    # logistic regression is near-optimal on this fixture and a tree can never win, which would
+    # make every quality-gate test vacuous.
+    age_effect = -0.004 * (age - 48.0) ** 2 + 2.0
+    gain_effect = 1.5 * (capital_gain > 3_000)
+    score = (
+        0.18 * education_num
+        + 0.03 * hours
+        + age_effect
+        + gain_effect
+        + rng.normal(0, 0.5, size=n_rows)
+    )
     target = (score > np.quantile(score, 0.75)).astype("int8")
 
     frame = pd.DataFrame(
         {
-            "age": rng.integers(17, 91, size=n_rows),
+            "age": age,
             "workclass": rng.choice(WORKCLASS_CATEGORIES, size=n_rows),
             "fnlwgt": rng.integers(12_000, 1_000_000, size=n_rows),
             "education": education,
@@ -72,7 +86,7 @@ def make_adult_frame(n_rows: int = 200, *, seed: int = 42) -> pd.DataFrame:
             "relationship": rng.choice(RELATIONSHIP_CATEGORIES, size=n_rows),
             "race": rng.choice(RACE_CATEGORIES, size=n_rows),
             "sex": rng.choice(SEX_CATEGORIES, size=n_rows),
-            "capital_gain": rng.integers(0, 5_000, size=n_rows),
+            "capital_gain": capital_gain,
             "capital_loss": rng.integers(0, 2_000, size=n_rows),
             "hours_per_week": hours,
             "native_country": rng.choice(("United-States", "Mexico", "India"), size=n_rows),

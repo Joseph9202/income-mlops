@@ -22,16 +22,14 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse
 
 from income_mlops import __version__
 from income_mlops.config import Config, load_config, resolve_path
 from income_mlops.logging_setup import get_logger, setup_logging
-from income_mlops.serving.predictor import ModelNotLoadedError, Predictor
+from income_mlops.serving.predictor import Predictor
 from income_mlops.serving.schemas import (
     BatchPredictionRequest,
     BatchPredictionResponse,
-    ErrorResponse,
     HealthResponse,
     ModelInfoResponse,
     PredictionRequest,
@@ -186,17 +184,6 @@ def get_predictor(request: Request) -> Predictor:
             detail="Model is not loaded. Run `make export` and restart the service.",
         )
     return predictor
-
-
-@app.exception_handler(ModelNotLoadedError)
-async def model_not_loaded_handler(request: Request, exc: ModelNotLoadedError) -> JSONResponse:
-    """Translate a missing model into a 503 with the request id."""
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content=ErrorResponse(
-            detail=str(exc), request_id=getattr(request.state, "request_id", None)
-        ).model_dump(),
-    )
 
 
 @app.get("/health", response_model=HealthResponse, tags=["operations"])

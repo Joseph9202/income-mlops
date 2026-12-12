@@ -210,9 +210,8 @@ def segment_metrics(
     rows: list[dict[str, Any]] = []
     for attribute, values in groupings.items():
         for group in sorted(values.dropna().unique()):
+            # Groups come from `unique()`, so the mask always selects at least one row.
             mask = (values == group).to_numpy()
-            if not mask.any():
-                continue
             metrics = compute_metrics(y_true[mask], y_prob[mask], threshold=threshold)
             rows.append(
                 {

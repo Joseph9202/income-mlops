@@ -7,6 +7,7 @@ backend, so the suite stays offline and fast.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import mlflow
 import numpy as np
@@ -257,3 +258,42 @@ def test_train_does_not_read_the_test_split(
 
     monkeypatch.setattr("income_mlops.models.train.load_split", guard)
     train(fast_config)
+
+
+def test_pruned_trials_are_tagged_in_mlflow(
+    fast_config: Config, splits: dict[str, pd.DataFrame], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pruned trial must still leave a record, marked as pruned rather than failed."""
+    import mlflow
+
+    from income_mlops.models.tracking import setup_mlflow
+    from income_mlops.models.train import run_study
+
+    class AlwaysPrune(optuna.pruners.BasePruner):
+        def prune(self, study: optuna.Study, trial: optuna.trial.FrozenTrial) -> bool:
+            # Let the first trial complete so the study has a best value to report.
+            return trial.number > 0
+
+    create_study = optuna.create_study
+
+    def with_aggressive_pruner(**kwargs: Any) -> optuna.Study:
+        kwargs["pruner"] = AlwaysPrune()
+        return create_study(**kwargs)
+
+    monkeypatch.setattr(optuna, "create_study", with_aggressive_pruner)
+
+    config = fast_config.model_copy(
+        update={"tuning": fast_config.tuning.model_copy(update={"pruning": True, "n_trials": 3})}
+    )
+    features, target = split_features_target(splits["train"], config)
+
+    setup_mlflow(config, "pruning-check")
+    with mlflow.start_run(run_name="parent"):
+        study = run_study(features, target, config)
+
+    pruned = [t for t in study.trials if t.state == optuna.trial.TrialState.PRUNED]
+    assert pruned, "expected at least one pruned trial"
+
+    runs = mlflow.search_runs(experiment_names=["pruning-check"], output_format="list")
+    tagged = [run for run in runs if run.data.tags.get("pruned") == "true"]
+    assert len(tagged) == len(pruned)

@@ -62,7 +62,8 @@ GitHub Actions.
   evaluation. Never for tuning, threshold selection or feature choices — those use train/val.
 - **Style:** type hints everywhere, short testable functions, brief Google-style docstrings,
   `logging` via `income_mlops.logging_setup` (ruff's `T20` bans `print`).
-- **Quality gates:** ruff and mypy clean; test coverage ≥ 80 % (enforced from Phase 7).
+- **Quality gates:** ruff and mypy clean; test coverage ≥ 80 %, enforced by
+  `fail_under = 80` in `pyproject.toml` (currently 99.6 %).
 - **Commits:** Conventional Commits, one commit per phase.
 - **Library APIs:** verify against the installed version before use; do not guess parameters.
   Already verified here: `import pandera.pandas as pa`; `mlflow.sklearn.log_model(..., name=)`
@@ -209,6 +210,34 @@ Verified against a real uvicorn server: high-earner profile → 0.9989, low-earn
 `age: 5` → 422, `X-Request-ID` echoed, JSON logs with `duration_ms`, and
 `logs/predictions.jsonl` appended per prediction (the Phase 10 drift input).
 
+## Test suite (Phase 7)
+
+**262 tests, 99.6 % coverage, 165 s, no network.** `fail_under = 80` in `pyproject.toml` makes
+`make test` and CI exit non-zero below the threshold — verified by running with
+`--cov-fail-under=99.9`, which exits 1 while every test still passes.
+
+| Directory | What it covers |
+| --- | --- |
+| `tests/unit/` | config validation, preprocessor, metrics, plotting, MLflow URI resolution, CLI entry points, offline guard |
+| `tests/data/` | pandera contract against purpose-built corrupt frames, ingest transforms, split determinism and hashes |
+| `tests/model/` | baselines, tuning, training determinism, registry aliases, evaluation, quality gate, export |
+| `tests/api/` | TestClient: health, model-info, predict, batch limits, validation, request ids, prediction log |
+
+Principles worth keeping:
+
+- **No network.** `tests/unit/test_offline.py` installs a socket guard and proves it blocks a
+  real connection before asserting the data and model paths work behind it. `fetch_openml`
+  appears only in `data/ingest.py`, and its one network function is the only uncovered code.
+- **Synthetic fixtures are non-linear on purpose.** `make_adult_frame` encodes an inverted-U
+  age effect and a capital-gain threshold, mirroring the Phase 2 findings. Without them
+  logistic regression is near-optimal on the fixture, the tree can never win, and every
+  quality-gate test would pass vacuously.
+- **The entry points are tested.** `main()` in each module is what `make` invokes, so a rename
+  would break the Makefile silently; `tests/unit/test_entry_points.py` patches out the heavy
+  work and checks only the wiring, including that a failed gate exits 1.
+- Timing was measured before adding slow-test markers: the slowest test is 4.7 s, so the
+  markers were deliberately **not** added.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -220,7 +249,7 @@ Verified against a real uvicorn server: high-earner profile → 0.9989, low-earn
 | 4 | LightGBM + Optuna, MLflow registry (`challenger`) | ✅ Done |
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ✅ Done |
 | 6 | Model export and FastAPI service | ✅ Done |
-| 7 | Full test suite, 80 % coverage gate | ⬜ Pending |
+| 7 | Full test suite, 80 % coverage gate | ✅ Done |
 | 8 | Docker multi-stage + compose | ⬜ Pending |
 | 9 | GitHub Actions CI | ⬜ Pending |
 | 10 | Drift monitoring (PSI) | ⬜ Pending |
