@@ -15,8 +15,8 @@ import numpy as np
 import pandas as pd
 from sklearn.pipeline import Pipeline
 
+from income_mlops.artifact import MODEL_FILENAME, MODEL_METADATA_FILENAME
 from income_mlops.logging_setup import get_logger
-from income_mlops.models.export import MODEL_FILENAME, MODEL_METADATA_FILENAME
 
 logger = get_logger(__name__)
 

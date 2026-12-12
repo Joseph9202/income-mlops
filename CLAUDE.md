@@ -238,6 +238,31 @@ Principles worth keeping:
 - Timing was measured before adding slow-test markers: the slowest test is 4.7 s, so the
   markers were deliberately **not** added.
 
+## Packaging (Phase 8)
+
+**Dependencies are split so the serving image is genuinely lean:**
+
+- `project.dependencies` — what the API needs at runtime (464 MB installed)
+- `[project.optional-dependencies] training` — mlflow, optuna, matplotlib (1.1 GB installed)
+
+`make setup` installs `--all-extras --all-groups`; the API image installs neither.
+
+This exposed a real defect: `serving/app.py` used to import MLflow transitively
+(`predictor.py` → `models/export.py` → `mlflow`), so the Phase 6 claim held at the network
+level but not at the import level. The two artifact filenames moved to `income_mlops/artifact.py`
+and `tests/api/test_import_isolation.py` now runs the import in a subprocess and asserts that
+mlflow, optuna, matplotlib and seaborn stay out — including a guard-the-guard case.
+
+`Dockerfile` has two targets from one file: `api` (non-root uid 10001, `libgomp1` for
+LightGBM's OpenMP runtime, HEALTHCHECK via urllib so no curl is needed, `artifacts/model/`
+baked in) and `mlflow` (the tracking UI, which does install the training extra).
+
+⚠️ **The image build is unverified on this machine.** The Docker daemon cannot resolve DNS
+(`lookup registry-1.docker.io on 127.0.0.53:53: write: permission denied`) although the host
+can reach the registry. The fix is a daemon-level DNS setting, which needs sudo and a Docker
+restart. `docker compose config` validates, and the Makefile guards `docker-build` on the
+exported model existing.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -250,7 +275,7 @@ Principles worth keeping:
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ✅ Done |
 | 6 | Model export and FastAPI service | ✅ Done |
 | 7 | Full test suite, 80 % coverage gate | ✅ Done |
-| 8 | Docker multi-stage + compose | ⬜ Pending |
+| 8 | Docker multi-stage + compose | 🟡 Written, build not yet verified |
 | 9 | GitHub Actions CI | ⬜ Pending |
 | 10 | Drift monitoring (PSI) | ⬜ Pending |
 | 11 | README, model card, ADRs | ⬜ Pending |

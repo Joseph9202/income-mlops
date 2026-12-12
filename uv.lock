@@ -915,10 +915,7 @@ dependencies = [
     { name = "httpx" },
     { name = "joblib" },
     { name = "lightgbm" },
-    { name = "matplotlib" },
-    { name = "mlflow" },
     { name = "numpy" },
-    { name = "optuna" },
     { name = "pandas" },
     { name = "pandera", extra = ["pandas"] },
     { name = "pyarrow" },
@@ -927,6 +924,13 @@ dependencies = [
     { name = "pyyaml" },
     { name = "scikit-learn" },
     { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.optional-dependencies]
+training = [
+    { name = "matplotlib" },
+    { name = "mlflow" },
+    { name = "optuna" },
 ]
 
 [package.dev-dependencies]
@@ -949,10 +953,10 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "joblib", specifier = ">=1.6.0" },
     { name = "lightgbm", specifier = ">=4.7.0" },
-    { name = "matplotlib", specifier = ">=3.11.2" },
-    { name = "mlflow", specifier = ">=3.18.0" },
+    { name = "matplotlib", marker = "extra == 'training'", specifier = ">=3.11.2" },
+    { name = "mlflow", marker = "extra == 'training'", specifier = ">=3.18.0" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "optuna", specifier = ">=5.1.0" },
+    { name = "optuna", marker = "extra == 'training'", specifier = ">=5.1.0" },
     { name = "pandas", specifier = ">=3.1.2" },
     { name = "pandera", extras = ["pandas"], specifier = ">=0.36.0" },
     { name = "pyarrow", specifier = ">=26.0.1" },
@@ -962,6 +966,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.55.0" },
 ]
+provides-extras = ["training"]
 
 [package.metadata.requires-dev]
 dev = [

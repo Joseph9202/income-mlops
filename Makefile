@@ -11,7 +11,7 @@ TODO = @echo "make $@: not implemented until Phase $(1)." && exit 1
 
 .DEFAULT_GOAL := help
 .PHONY: help setup data eda baseline train evaluate export serve test lint format lint-fix \
-        mlflow-ui docker-build docker-up drift clean all
+        mlflow-ui docker-build docker-up docker-down drift clean all
 
 help: ## Show available targets
 	@echo "income-mlops — available targets (CONFIG=$(CONFIG)):"
@@ -19,7 +19,7 @@ help: ## Show available targets
 		| sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 setup: ## Install the locked environment and create working directories
-	uv sync --all-groups
+	uv sync --all-extras --all-groups
 	@mkdir -p data/raw data/processed artifacts reports logs
 	@echo "Environment ready. Python: $$(uv run -- python -V)"
 
@@ -66,11 +66,17 @@ lint-fix: ## Run every pre-commit hook over the whole repository
 mlflow-ui: ## Open the MLflow UI on port 5000
 	$(PYTHON) mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 
-docker-build: ## Build the API image (Phase 8)
-	$(call TODO,8)
+docker-build: ## Build the api and mlflow images
+	@test -f artifacts/model/model.joblib \
+		|| (echo "artifacts/model is missing: run 'make export' first." && exit 1)
+	docker compose build
 
-docker-up: ## Start the api and mlflow services (Phase 8)
-	$(call TODO,8)
+docker-up: ## Start the api (8000) and mlflow (5000) services
+	docker compose up -d
+	@echo "API docs: http://localhost:8000/docs   MLflow UI: http://localhost:5000"
+
+docker-down: ## Stop the services
+	docker compose down
 
 clean: ## Remove caches and generated reports
 	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage htmlcov

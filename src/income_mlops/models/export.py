@@ -26,6 +26,7 @@ import mlflow
 from sklearn.pipeline import Pipeline
 
 from income_mlops import __version__
+from income_mlops.artifact import MODEL_FILENAME, MODEL_METADATA_FILENAME
 from income_mlops.config import Config, load_config, resolve_path
 from income_mlops.data.split import METADATA_FILENAME
 from income_mlops.logging_setup import get_logger, setup_logging
@@ -35,8 +36,7 @@ from income_mlops.models.tracking import setup_mlflow
 
 logger = get_logger(__name__)
 
-MODEL_FILENAME = "model.joblib"
-MODEL_METADATA_FILENAME = "metadata.json"
+__all__ = ["MODEL_FILENAME", "MODEL_METADATA_FILENAME", "build_metadata", "export_champion"]
 
 
 def _read_json(path: Path) -> dict[str, Any]:

@@ -1,0 +1,50 @@
+# Strict allow-nothing-by-accident list. Only what the image needs is copied in the Dockerfile,
+# but keeping the build context small also keeps builds fast.
+
+# Version control and CI
+.git/
+.github/
+.gitignore
+.pre-commit-config.yaml
+
+# Data and experiment tracking: never baked into an image
+data/
+mlruns/
+mlartifacts/
+mlflow.db
+logs/
+reports/
+
+# Everything under artifacts/ except the exported model, which the API needs
+artifacts/*
+!artifacts/model/
+
+# Local environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Development-only material
+tests/
+notebooks/
+docs/
+*.ipynb
+.ipynb_checkpoints/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+docker-compose.yml
