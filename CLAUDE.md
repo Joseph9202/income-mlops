@@ -290,9 +290,23 @@ it until the next `snap refresh`. Nothing in this repository depends on that.
 
 `.github/workflows/ci.yml` runs on push to `main`, on every pull request and on demand, with
 `concurrency` cancelling superseded runs. Four jobs, pinned to `actions/checkout@v7`,
-`astral-sh/setup-uv@v10`, `actions/upload-artifact@v7` and `actions/download-artifact@v8`
-(versions checked against the GitHub API, not guessed; upload v7 and download v8 share the same
-`@actions/artifact` 6.x backend):
+`astral-sh/setup-uv@v10.4.2`, `actions/upload-artifact@v7` and `actions/download-artifact@v8`
+(upload v7 and download v8 share the same `@actions/artifact` 6.x backend):
+
+⚠️ **A release tag is not a moving major tag, and assuming otherwise broke the first real run.**
+`setup-uv` was pinned to `@v10` because the releases endpoint reported `v10.4.2`. But
+`astral-sh/setup-uv` **stopped publishing moving major tags after `v7`** — `@v10` does not
+exist, so all three jobs died in *Set up job* before a single line of project code ran:
+
+```
+Unable to resolve action `astral-sh/setup-uv@v10`, unable to find version `v10`
+```
+
+`actions/checkout`, `upload-artifact` and `download-artifact` do publish major tags, which is why
+only this one failed. The claim that the versions were "checked against the GitHub API, not
+guessed" was half true: the *releases* endpoint was checked, the *tags* endpoint — the one that
+says what `@v10` resolves to — was not. Check `/tags` when pinning a major, or pin the full
+release.
 
 | Job | What it proves |
 | --- | --- |
