@@ -19,7 +19,10 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
-# Only then the project itself.
+# Only then the project itself. README.md is required because `pyproject.toml` declares it as
+# the package readme, so the wheel build fails without it; it belongs in this layer rather than
+# the dependency layer above so that editing it does not force a dependency re-resolution.
+COPY README.md ./
 COPY src/ ./src/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
@@ -33,7 +36,8 @@ RUN apt-get update \
     && apt-get install --no-install-recommends -y libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Non-root from here on. A fixed uid keeps bind-mounted logs predictable on the host.
+# Non-root from here on. The fixed uid is only the default: a bind-mounted logs/ directory keeps
+# the host's ownership, so compose overrides the user with the host's uid (see DOCKER_UID).
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid app --create-home --shell /usr/sbin/nologin app
 

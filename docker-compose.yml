@@ -15,6 +15,10 @@ services:
     environment:
       MODEL_PATH: /app/artifacts/model
       INCOME_MLOPS_CONFIG: /app/configs/config.yaml
+    # A bind mount keeps the host's ownership, so the image's own uid cannot append to it. The
+    # Makefile passes the host user; the fallback is the image's non-root uid, which is correct
+    # when the logs live in a named volume or inside the container.
+    user: "${DOCKER_UID:-10001}:${DOCKER_GID:-10001}"
     volumes:
       # Prediction logs are the Phase 10 drift input, so they outlive the container.
       - ./logs:/app/logs

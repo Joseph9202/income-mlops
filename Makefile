@@ -6,6 +6,11 @@ PYTHON := uv run --
 export INCOME_MLOPS_CONFIG := $(CONFIG)
 export MLFLOW_DISABLE_AGENT_HINT := 1
 
+# The api container appends to the bind-mounted logs/ directory, which keeps the host's
+# ownership, so it has to run as the host user instead of the image's own uid.
+export DOCKER_UID := $(shell id -u)
+export DOCKER_GID := $(shell id -g)
+
 # Phases not implemented yet fail loudly instead of silently succeeding.
 TODO = @echo "make $@: not implemented until Phase $(1)." && exit 1
 

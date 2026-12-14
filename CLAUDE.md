@@ -212,13 +212,13 @@ Verified against a real uvicorn server: high-earner profile → 0.9989, low-earn
 
 ## Test suite (Phase 7)
 
-**262 tests, 99.6 % coverage, 165 s, no network.** `fail_under = 80` in `pyproject.toml` makes
+**276 tests, 99.6 % coverage, 159 s, no network.** `fail_under = 80` in `pyproject.toml` makes
 `make test` and CI exit non-zero below the threshold — verified by running with
 `--cov-fail-under=99.9`, which exits 1 while every test still passes.
 
 | Directory | What it covers |
 | --- | --- |
-| `tests/unit/` | config validation, preprocessor, metrics, plotting, MLflow URI resolution, CLI entry points, offline guard |
+| `tests/unit/` | config validation, preprocessor, metrics, plotting, MLflow URI resolution, CLI entry points, offline guard, compose/Dockerfile invariants |
 | `tests/data/` | pandera contract against purpose-built corrupt frames, ingest transforms, split determinism and hashes |
 | `tests/model/` | baselines, tuning, training determinism, registry aliases, evaluation, quality gate, export |
 | `tests/api/` | TestClient: health, model-info, predict, batch limits, validation, request ids, prediction log |
@@ -257,11 +257,33 @@ mlflow, optuna, matplotlib and seaborn stay out — including a guard-the-guard 
 LightGBM's OpenMP runtime, HEALTHCHECK via urllib so no curl is needed, `artifacts/model/`
 baked in) and `mlflow` (the tracking UI, which does install the training extra).
 
-⚠️ **The image build is unverified on this machine.** The Docker daemon cannot resolve DNS
-(`lookup registry-1.docker.io on 127.0.0.53:53: write: permission denied`) although the host
-can reach the registry. The fix is a daemon-level DNS setting, which needs sudo and a Docker
-restart. `docker compose config` validates, and the Makefile guards `docker-build` on the
-exported model existing.
+**Verified against the running stack:** `income-mlops-api` 694 MB vs `income-mlops-mlflow`
+1.87 GB, `/health` 200 and `healthy`, high-earner profile → 0.9989 and low-earner → 0.0015
+(bit-identical to the Phase 6 uvicorn run), batch of 2, `age: 5` → 422, `sex` → 422,
+`X-Request-ID` echoed, JSON logs with `duration_ms`, MLflow UI 200 on 5000, and `mlflow`,
+`optuna`, `matplotlib`, `seaborn` all absent from the API image while sklearn, LightGBM and
+FastAPI are present.
+
+Building the image found two defects that no offline check could have caught:
+
+- **The wheel build failed on a missing `README.md`.** `pyproject.toml` declares it as the
+  package readme, so `uv sync` cannot build the project without it. It is copied in the
+  source layer, not the dependency layer, so editing it does not re-resolve dependencies.
+- **The container could not write `logs/predictions.jsonl`.** A bind mount keeps the host's
+  ownership (uid 1000), so the image's own uid 10001 got `PermissionError` on every
+  prediction — requests still returned 200, and the drift report's only input was silently
+  lost. The Dockerfile's claim that "a fixed uid keeps bind-mounted logs predictable" was
+  exactly backwards. compose now runs the api as `${DOCKER_UID:-10001}:${DOCKER_GID:-10001}`,
+  exported by the Makefile, keeping the image's non-root uid as the fallback.
+  `tests/unit/test_compose_config.py` guards both fixes.
+
+⚠️ **The host needed an AppArmor fix to build at all**, unrelated to the project: Docker is
+installed as a snap, and `snap.docker.dockerd` was denied all outbound network because the
+kernel mediates at `network_v9` while `apparmor_parser` is 4.0.1 (v8 only), so the profile's
+enumerated `network inet,` rules do not grant the finer permission. Snaps with a bare
+`network,` rule are unaffected, which is why containers and other snaps worked. Adding
+`network,` to `/var/lib/snapd/apparmor/profiles/snap.docker.dockerd` and reloading it fixes
+it until the next `snap refresh`. Nothing in this repository depends on that.
 
 ## Phase status
 
@@ -275,7 +297,7 @@ exported model existing.
 | 5 | Evaluation, fairness slices, quality gate (`champion`) | ✅ Done |
 | 6 | Model export and FastAPI service | ✅ Done |
 | 7 | Full test suite, 80 % coverage gate | ✅ Done |
-| 8 | Docker multi-stage + compose | 🟡 Written, build not yet verified |
+| 8 | Docker multi-stage + compose | ✅ Done |
 | 9 | GitHub Actions CI | ⬜ Pending |
 | 10 | Drift monitoring (PSI) | ⬜ Pending |
 | 11 | README, model card, ADRs | ⬜ Pending |
