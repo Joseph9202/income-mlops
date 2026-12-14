@@ -154,6 +154,9 @@ class ServingConfig(_Base):
 class MonitoringConfig(_Base):
     """Traffic simulation and drift thresholds (PSI traffic light)."""
 
+    # Where simulate_traffic sends its requests. It is configuration, not a constant, so the
+    # same command can target a local uvicorn or the compose container.
+    api_url: str
     drift_sample_size: int = Field(ge=1)
     drift_fraction: float = Field(ge=0.0, le=1.0)
     psi_bins: int = Field(ge=2)

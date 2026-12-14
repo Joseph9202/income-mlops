@@ -9,6 +9,7 @@
 /reports/*
 !/reports/.gitkeep
 !/reports/evaluation.md
+!/reports/drift_report.md
 !/reports/*.png
 
 # MLflow local backend

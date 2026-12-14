@@ -94,7 +94,13 @@ serving:
   prediction_log_filename: predictions.jsonl
 
 monitoring:
-  drift_sample_size: 500
+  # Where simulate_traffic posts; must match where the API is actually served.
+  api_url: http://localhost:8000
+  # Measured, not chosen: with 500 records `native_country` (41 categories) shows a median
+  # PSI of 0.177 and a p95 of 0.233 against train with NO drift injected at all, so the
+  # monitor would report sampling noise as drift. At 2 000 the noise floor drops to 0.036
+  # while an injected shift still reads 0.15, so signal and noise are an order apart.
+  drift_sample_size: 2000
   drift_fraction: 0.3
   psi_bins: 10
   psi_watch_threshold: 0.1

@@ -50,8 +50,9 @@ export: ## Export the champion model to artifacts/model
 serve: ## Run the inference API locally on port 8000
 	$(PYTHON) uvicorn income_mlops.serving.app:app --host 0.0.0.0 --port 8000
 
-drift: ## Simulate traffic and build the drift report (Phase 10)
-	$(call TODO,10)
+drift: ## Simulate traffic against the running API and build the PSI drift report
+	$(PYTHON) python -m income_mlops.monitoring.simulate_traffic
+	$(PYTHON) python -m income_mlops.monitoring.drift
 
 test: ## Run the test suite with coverage
 	$(PYTHON) pytest

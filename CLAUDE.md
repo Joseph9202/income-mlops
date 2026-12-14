@@ -212,7 +212,7 @@ Verified against a real uvicorn server: high-earner profile → 0.9989, low-earn
 
 ## Test suite (Phase 7)
 
-**278 tests, 99.6 % coverage, 216 s, no network.** `fail_under = 80` in `pyproject.toml` makes
+**344 tests, 99.7 % coverage, 148 s, no network.** `fail_under = 80` in `pyproject.toml` makes
 `make test` and CI exit non-zero below the threshold — verified by running with
 `--cov-fail-under=99.9`, which exits 1 while every test still passes.
 
@@ -222,6 +222,7 @@ Verified against a real uvicorn server: high-earner profile → 0.9989, low-earn
 | `tests/data/` | pandera contract against purpose-built corrupt frames, ingest transforms, split determinism and hashes |
 | `tests/model/` | baselines, tuning, training determinism, registry aliases, evaluation, quality gate, export |
 | `tests/api/` | TestClient: health, model-info, predict, batch limits, validation, request ids, prediction log |
+| `tests/monitoring/` | PSI against hand-computed values, mass-point binning, traffic simulation and the drift report, end to end through the real service |
 
 Principles worth keeping:
 
@@ -331,6 +332,69 @@ is a signal worth failing on. End to end, `data → export` takes **92 s** local
 (`pr_auc_margin >= production`, same threshold strategy, identical feature lists), so the
 shortcut that caused this cannot be reintroduced quietly.
 
+## Drift monitoring (Phase 10)
+
+`make drift` posts traffic to a running API and then builds `reports/drift_report.md`. Traffic
+goes over HTTP rather than straight into the log file, so the monitoring input is exactly the
+record the service writes; `simulate_traffic` reads feature columns only and never the label, so
+using the held-out split as a traffic source takes no decision from it.
+
+**Decile binning does not work on this dataset, and that is measured, not assumed.** Four of the
+five numeric features produce duplicate decile edges on `train`:
+
+```
+capital_gain   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 99999]   91.9 % zeros
+capital_loss   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  4356]   95.2 % zeros
+hours_per_week [1, 24, 35, 40, 40, 40, 40, 40, 48, 55, 99]
+education_num  [1, 7, 9, 9, 9, 10, 10, 11, 13, 13, 16]
+```
+
+Dropping duplicates leaves `capital_gain` — the model's **most important feature** (permutation
+importance 0.261) — with a single bin whose share is 100 % in every period, so its PSI would be
+exactly 0 however far it drifted. `psi.py` therefore gives any value holding ≥ `1 / psi_bins` of
+the reference its own bin and quantile-splits the rest: `capital_gain` gets one bin for its zeros
+plus eight covering the tail, and a shift of 30 % of the zeros into non-zero gains now reads
+0.5809 → `drift` instead of 0.0000.
+
+**The index has a noise floor, and at the original sample size it dominated.** Resampling
+undrifted records 20 times at each size, against `train`:
+
+| Records | `native_country` noise p50 / p95 | `hours_per_week` with injected shift |
+| ---: | ---: | ---: |
+| 500 | **0.177 / 0.233** | 0.177 |
+| 2 000 | 0.036 / 0.047 | 0.152 |
+
+At 500 records the 41 categories of `native_country` alone read 0.177 with **no drift injected
+at all** — above the watch line and nearly at the drift line, a false alarm every single run. The
+first report built at that size duly flagged it. `drift_sample_size` is therefore 2 000, where
+signal and noise are an order of magnitude apart.
+
+The converse is also recorded in the report: `age` shifted by +15 years on 30 % of records reads
+≈ 0.07, fifteen times its noise floor yet still below the 0.1 watch line. The 0.1 / 0.25 pair is
+credit-scoring convention, not a property of this data.
+
+Other decisions:
+
+- Features are compared against `train`; **predicted probabilities against `val`**, because
+  scoring `train` is in-sample and over-confident, and the index would report that artefact as
+  drift. `test` is not touched.
+- Missing values are their own bin rather than dropped — Phase 2 found missingness informative
+  (positive rate 0.097 against 0.248), so a change in how often fields arrive empty is drift.
+- Out-of-range values land in the outer bins rather than being discarded, which would understate
+  drift.
+- Injected shifts are clipped to the pandera contract's ranges. A 422 never reaches the
+  prediction log, so unclipped drift would silently fail to arrive; a test asserts that clipping
+  is actually exercised.
+
+Tests live in `tests/monitoring/` (66 of them). The index is checked against a hand-computed
+value, not against whatever the implementation returns, and `test_drift.py` runs the real
+service through `TestClient` so the log format the report parses is the one the app writes.
+
+Packaging fix found here: the distribution had **no `py.typed` marker**, so mypy treated
+`income_mlops` as untyped when checking `tests/`, silently skipping analysis of code that
+imported it as a module object. Adding `src/income_mlops/py.typed` (verified present in the
+built wheel) turned up 218 further type errors that had never been checked.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -345,5 +409,5 @@ shortcut that caused this cannot be reintroduced quietly.
 | 7 | Full test suite, 80 % coverage gate | ✅ Done |
 | 8 | Docker multi-stage + compose | ✅ Done |
 | 9 | GitHub Actions CI | ✅ Done |
-| 10 | Drift monitoring (PSI) | ⬜ Pending |
+| 10 | Drift monitoring (PSI) | ✅ Done |
 | 11 | README, model card, ADRs | ⬜ Pending |
