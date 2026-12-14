@@ -449,3 +449,9 @@ Decisions recorded here rather than left implicit:
 | 11 | README, model card, ADRs | ✅ Done |
 
 All eleven phases are complete.
+
+**Verified from a clean clone** (`git clone` into a scratch directory, then `make all`):
+exit 0 in **5 min 20 s**, 344 tests passing, and every number in the documentation reproduced
+exactly — dummy 0.2393, logistic CV 0.7607, LightGBM CV 0.8275 (30 trials, 9 pruned), validation
+0.8314, test 0.8379 vs 0.7694 → gate PASS +0.0686. `artifacts/model/metadata.json` and
+`reports/evaluation.md` are byte-identical to the committed ones apart from their timestamps.

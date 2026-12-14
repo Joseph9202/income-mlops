@@ -11,7 +11,7 @@ census data, and serve that model behind a documented HTTP API — with a data c
 automatic quality gate, a container image, CI and drift monitoring.
 
 ```bash
-make setup && make all     # reproduce everything from a clean clone (~12 min)
+make setup && make all     # reproduce everything from a clean clone (~5 min)
 make serve                 # http://localhost:8000/docs
 ```
 
@@ -176,9 +176,9 @@ requests to the container — the one thing the Python suite cannot do.
 
 ## Monitoring
 
-`make drift` posts traffic to a running API and builds [`reports/drift_report.md`](reports/drift_report.md)
-from the service's own prediction log, comparing each feature against `train` by Population
-Stability Index.
+`make drift` posts traffic to a running API and builds
+[`reports/drift_report.md`](reports/drift_report.md) from the service's own prediction log,
+comparing each feature against `train` by Population Stability Index.
 
 Two findings the default recipe would have hidden:
 
