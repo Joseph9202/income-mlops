@@ -37,7 +37,7 @@ The `Makefile` is the only command interface. Every target accepts `CONFIG=`:
 | `make mlflow-ui` | MLflow UI on port 5000 |
 
 Run `make help` for the generated list. CI uses `CONFIG=configs/config.ci.yaml`
-(3 000-row sample, 3 Optuna trials).
+(20 000-row sample, 8 Optuna trials).
 
 ## Stack
 
@@ -212,7 +212,7 @@ Verified against a real uvicorn server: high-earner profile → 0.9989, low-earn
 
 ## Test suite (Phase 7)
 
-**276 tests, 99.6 % coverage, 159 s, no network.** `fail_under = 80` in `pyproject.toml` makes
+**278 tests, 99.6 % coverage, 216 s, no network.** `fail_under = 80` in `pyproject.toml` makes
 `make test` and CI exit non-zero below the threshold — verified by running with
 `--cov-fail-under=99.9`, which exits 1 while every test still passes.
 
@@ -285,6 +285,52 @@ enumerated `network inet,` rules do not grant the finer permission. Snaps with a
 `network,` to `/var/lib/snapd/apparmor/profiles/snap.docker.dockerd` and reloading it fixes
 it until the next `snap refresh`. Nothing in this repository depends on that.
 
+## Continuous integration (Phase 9)
+
+`.github/workflows/ci.yml` runs on push to `main`, on every pull request and on demand, with
+`concurrency` cancelling superseded runs. Four jobs, pinned to `actions/checkout@v7`,
+`astral-sh/setup-uv@v10`, `actions/upload-artifact@v7` and `actions/download-artifact@v8`
+(versions checked against the GitHub API, not guessed; upload v7 and download v8 share the same
+`@actions/artifact` 6.x backend):
+
+| Job | What it proves |
+| --- | --- |
+| `lint` | `ruff check`, `ruff format --check`, `mypy src tests` |
+| `test` | `make test`, which exits non-zero below `fail_under = 80` |
+| `pipeline` | `data → baseline → train → evaluate → export` on the sampled config, then asserts `metadata.json` parses and carries the keys serving depends on |
+| `docker` | builds both targets from the pipeline's exported model, starts the stack, waits for `healthy`, and sends real HTTP requests through the published port |
+
+The `docker` job `needs: [pipeline]` and takes the model through `upload-artifact`, because the
+api image bakes `artifacts/model/` in. Its smoke test is deliberately the one thing the Python
+suite cannot do: a request over a socket to a container, plus an assertion that
+`logs/predictions.jsonl` grew on the host — the bind-mount defect from Phase 8 silently
+swallowed exactly that while still returning 200.
+
+**The CI config was broken and the workflow run proved it.** With the original 3 000-row sample,
+3 trials and `n_estimators: 100`, LightGBM scored test PR-AUC 0.7689 against logistic
+regression's 0.7982: the quality gate failed, nothing was promoted, and `make export` had no
+champion — so the `docker` job could never have run. The gate's 0.0 margin had been set to
+accommodate that, which made the pipeline's only quality assertion vacuous.
+
+Fixed by measurement rather than by relaxing the gate. Sampled runs, seed 42, gate margin 0.0:
+
+| Sample | Trials | Estimators | Wall time | Improvement over logistic |
+| --- | --- | --- | --- | --- |
+| 3 000 | 3 | 100 | ~60 s | **-0.0292 (FAIL)** |
+| 10 000 | 5 | 300 | 44 s | +0.0645 |
+| 15 000 | 5 | 300 | 44 s | +0.0505 |
+| **20 000** | **8** | **500** | **63 s** | **+0.0658** |
+
+`configs/config.ci.yaml` now uses 20 000 rows, 8 trials and production's `n_estimators: 500`,
+and its `pr_auc_margin` is **0.01, the same as production** — with +0.0658 measured there is six
+times the headroom, and the gate is a real assertion again. The sample and the seed are fixed,
+so the number is reproducible run to run; it would only move if a library version changed, which
+is a signal worth failing on. End to end, `data → export` takes **92 s** locally.
+
+`tests/unit/test_config.py` now asserts that CI never runs to a weaker standard
+(`pr_auc_margin >= production`, same threshold strategy, identical feature lists), so the
+shortcut that caused this cannot be reintroduced quietly.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -298,6 +344,6 @@ it until the next `snap refresh`. Nothing in this repository depends on that.
 | 6 | Model export and FastAPI service | ✅ Done |
 | 7 | Full test suite, 80 % coverage gate | ✅ Done |
 | 8 | Docker multi-stage + compose | ✅ Done |
-| 9 | GitHub Actions CI | ⬜ Pending |
+| 9 | GitHub Actions CI | ✅ Done |
 | 10 | Drift monitoring (PSI) | ⬜ Pending |
 | 11 | README, model card, ADRs | ⬜ Pending |

@@ -1,0 +1,190 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to the same branch makes the previous run obsolete.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to the version in uv.lock's toolchain and in the Dockerfile, so CI, the image and a
+  # developer's machine resolve dependencies identically.
+  UV_VERSION: "0.13.13"
+  PYTHON_VERSION: "3.12"
+  # The reduced configuration: a 3 000-row sample and 3 Optuna trials.
+  CI_CONFIG: configs/config.ci.yaml
+
+jobs:
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+
+      - name: Install the locked environment
+        run: make setup
+
+      - name: ruff and mypy
+        run: make lint
+
+  test:
+    name: Tests and coverage gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+
+      - name: Install the locked environment
+        run: make setup
+
+      # The suite is offline by design: tests/unit/test_offline.py installs a socket guard and
+      # proves it blocks a real connection. `fail_under = 80` makes this step exit non-zero.
+      - name: pytest
+        run: make test
+
+  pipeline:
+    name: Pipeline smoke run
+    runs-on: ubuntu-latest
+    # Downloads the dataset from OpenML and tunes a model; the sampled config keeps it short.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+
+      - name: Install the locked environment
+        run: make setup
+
+      - name: Ingest, validate and split
+        run: make data CONFIG=$CI_CONFIG
+
+      - name: Cross-validate the baselines
+        run: make baseline CONFIG=$CI_CONFIG
+
+      - name: Tune and train the challenger
+        run: make train CONFIG=$CI_CONFIG
+
+      # Reads the test split exactly once and fails the job if the quality gate does not pass.
+      - name: Evaluate and promote the champion
+        run: make evaluate CONFIG=$CI_CONFIG
+
+      - name: Export the champion
+        run: make export CONFIG=$CI_CONFIG
+
+      # The export is what the api image bakes in, so prove it is complete and loadable before
+      # the docker job spends time building around it.
+      - name: Check the exported artifact
+        run: |
+          test -f artifacts/model/model.joblib
+          test -f artifacts/model/metadata.json
+          uv run -- python -c "
+          import json, pathlib
+          meta = json.loads(pathlib.Path('artifacts/model/metadata.json').read_text())
+          required = {'model_version', 'threshold', 'test_metrics', 'seed'}
+          missing = required - meta.keys()
+          assert not missing, f'metadata.json is missing {missing}'
+          print('threshold', meta['threshold'], '| pr_auc', meta['test_metrics']['pr_auc'])
+          "
+
+      - name: Upload the model and reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: model-and-reports
+          path: |
+            artifacts/model/
+            reports/
+          retention-days: 7
+
+  docker:
+    name: Image build and container smoke test
+    runs-on: ubuntu-latest
+    # The api image bakes in artifacts/model/, which only exists once the pipeline has run.
+    needs: [pipeline]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the exported model
+        uses: actions/download-artifact@v8
+        with:
+          name: model-and-reports
+
+      - name: Create the working directories
+        run: mkdir -p logs data/raw data/processed
+
+      - name: Build both targets
+        run: make docker-build
+
+      - name: Start the stack
+        run: make docker-up
+
+      - name: Wait for the container to report healthy
+        run: |
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' income-mlops-api)
+            [ "$status" = "healthy" ] && exit 0
+            [ "$status" = "unhealthy" ] && break
+            sleep 2
+          done
+          echo "::error::the api container never became healthy"
+          docker logs income-mlops-api
+          exit 1
+
+      # A real request through the published port, not through TestClient: this is the one check
+      # the Python suite cannot make.
+      - name: Predict against the running container
+        run: |
+          code=$(curl -s -o response.json -w '%{http_code}' \
+            -X POST http://localhost:8000/predict \
+            -H 'Content-Type: application/json' \
+            -d '{"age":52,"education_num":16,"hours_per_week":60,"capital_gain":15024,
+                 "capital_loss":0,"workclass":"Private",
+                 "marital_status":"Married-civ-spouse","occupation":"Exec-managerial",
+                 "relationship":"Husband","native_country":"United-States"}')
+          cat response.json
+          test "$code" = "200"
+          grep -q '"probability"' response.json
+
+      # Predictions are the drift report's only input, and a bind mount silently swallowed them
+      # once already, so assert the file actually grew on the host.
+      - name: Check the prediction log reached the host
+        run: |
+          test -s logs/predictions.jsonl
+          wc -l logs/predictions.jsonl
+
+      - name: Reject malformed input
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -X POST http://localhost:8000/predict \
+            -H 'Content-Type: application/json' -d '{"age":5}')
+          test "$code" = "422"
+
+      - name: Container logs
+        if: always()
+        run: docker logs income-mlops-api
+
+      - name: Stop the stack
+        if: always()
+        run: make docker-down

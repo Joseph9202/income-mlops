@@ -15,7 +15,11 @@ data:
   openml_name: adult
   openml_version: 2
   raw_filename: adult.parquet
-  sample_rows: 3000
+  # Measured, not guessed: at 3 000 rows LightGBM loses to logistic regression on test
+  # (-0.029 PR-AUC), the quality gate fails and nothing is promoted, so `make export`
+  # and the image build have no champion to work with. 20 000 rows is the smallest
+  # sample tried that reproduces the full dataset's ordering, at +0.066.
+  sample_rows: 20000
 
 split:
   train_size: 0.70
@@ -57,11 +61,12 @@ baseline:
   logistic_c: 1.0
 
 model:
-  n_estimators: 100
+  # Matches configs/config.yaml: capping the trees is what made the sampled run lose.
+  n_estimators: 500
   early_stopping_rounds: 20
 
 tuning:
-  n_trials: 3
+  n_trials: 8
   cv_folds: 3
   pruning: true
   timeout_seconds: 600
@@ -69,8 +74,9 @@ tuning:
 evaluation:
   # How the decision threshold is chosen on the validation set.
   threshold_strategy: max_f1
-  # Relaxed in CI: a 3-trial model on a 3k-row sample cannot be held to the full margin.
-  pr_auc_margin: 0.0
+  # The same margin as production. CI measures +0.066 on this sample, six times over,
+  # so the gate stays a real assertion instead of a tautology at 0.0.
+  pr_auc_margin: 0.01
   permutation_repeats: 2
   calibration_bins: 10
   # Age segment edges for the fairness report (same bins as the EDA notebook).

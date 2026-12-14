@@ -53,6 +53,25 @@ def test_ci_config_is_reduced(default_config: Config, ci_config: Config) -> None
     assert ci_config.baseline.cv_folds < default_config.baseline.cv_folds
 
 
+def test_ci_config_does_not_relax_the_quality_gate(
+    default_config: Config, ci_config: Config
+) -> None:
+    """CI may run smaller, never to a weaker standard.
+
+    The CI config originally sampled 3 000 rows and capped the trees at 100 estimators, which
+    made LightGBM lose to logistic regression on test; the gate was then set to a 0.0 margin to
+    paper over it, which turned the pipeline's one quality assertion into a tautology. The
+    sample grew instead, so the margin can match production's.
+    """
+    assert ci_config.evaluation.pr_auc_margin >= default_config.evaluation.pr_auc_margin
+    assert ci_config.evaluation.threshold_strategy == default_config.evaluation.threshold_strategy
+
+
+def test_ci_config_keeps_the_feature_decisions(default_config: Config, ci_config: Config) -> None:
+    """Features are a modelling decision, so they must be identical in both configs."""
+    assert ci_config.features == default_config.features
+
+
 def test_ci_config_keeps_the_same_structure(default_config: Config, ci_config: Config) -> None:
     """A reduced config must not drift structurally from the default one."""
     assert set(ci_config.model_dump()) == set(default_config.model_dump())

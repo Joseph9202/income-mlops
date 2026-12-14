@@ -1,9 +1,13 @@
 # income-mlops
 
+[![CI](https://github.com/Joseph9202/income-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/Joseph9202/income-mlops/actions/workflows/ci.yml)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
+[![uv](https://img.shields.io/badge/managed%20with-uv-261230.svg)](https://github.com/astral-sh/uv)
+
 End-to-end MLOps project: predict whether a person's annual income exceeds **50K USD** from
 census data, and serve that model behind a documented HTTP API.
 
-> **Status:** work in progress — Phase 0 of 11 complete (project scaffolding).
+> **Status:** work in progress — Phases 0-9 of 11 complete (through continuous integration).
 > Results, architecture diagram and quick start are filled in as the phases land.
 
 ## Problem
