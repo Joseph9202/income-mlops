@@ -315,6 +315,10 @@ release.
 | `pipeline` | `data → baseline → train → evaluate → export` on the sampled config, then asserts `metadata.json` parses and carries the keys serving depends on |
 | `docker` | builds both targets from the pipeline's exported model, starts the stack, waits for `healthy`, and sends real HTTP requests through the published port |
 
+**Verified green on GitHub** (run 49333336944, commit `e6aa408`, 3 min 30 s wall clock):
+`lint` 43 s, `pipeline` 55 s, `docker` 109 s, `test` 145 s — all four jobs passing, including the
+container smoke test over a real socket.
+
 The `docker` job `needs: [pipeline]` and takes the model through `upload-artifact`, because the
 api image bakes `artifacts/model/` in. Its smoke test is deliberately the one thing the Python
 suite cannot do: a request over a socket to a container, plus an assertion that
