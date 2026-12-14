@@ -6,6 +6,7 @@ the image's own uid is 10001. Prediction logs are the drift report's only input,
 silently would break monitoring without failing a single request.
 """
 
+import tomllib
 from typing import Any
 
 import pytest
@@ -53,20 +54,42 @@ def test_makefile_exports_the_host_user() -> None:
     assert "export DOCKER_GID := $(shell id -g)" in makefile
 
 
-def test_dockerfile_copies_the_readme() -> None:
-    """pyproject.toml declares README.md as the package readme, so the wheel build needs it."""
+@pytest.fixture(scope="module")
+def metadata_files() -> list[str]:
+    """Files pyproject.toml declares as package metadata, so the wheel build needs them.
+
+    Derived from the manifest rather than hardcoded: the image build broke once on a missing
+    README.md, and adding ``license-files`` later would have broken it the same way.
+    """
+    manifest = tomllib.loads((project_root() / "pyproject.toml").read_text(encoding="utf-8"))
+    project = manifest["project"]
+    return [project["readme"], *project["license-files"]]
+
+
+def test_dockerfile_copies_the_declared_metadata_files(metadata_files: list[str]) -> None:
+    """Without them `uv sync` cannot build the project and the image build fails."""
     dockerfile = (project_root() / "Dockerfile").read_text(encoding="utf-8")
-    assert "COPY README.md" in dockerfile
+    copied = {
+        token
+        for line in dockerfile.splitlines()
+        if line.startswith("COPY ")
+        for token in line.split()[1:]
+    }
+    assert set(metadata_files) <= copied
 
 
-def test_readme_is_not_excluded_from_the_build_context() -> None:
-    """A .dockerignore entry for it would break the build the previous test guards."""
+def test_metadata_files_are_not_excluded_from_the_build_context(
+    metadata_files: list[str],
+) -> None:
+    """A .dockerignore entry for one would break the build the previous test guards."""
     patterns = {
         line.strip()
         for line in (project_root() / ".dockerignore").read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.startswith("#")
     }
-    assert not patterns & {"README.md", "*.md", "/README.md"}
+    excluded = {variant for name in metadata_files for variant in (name, f"/{name}")}
+    assert not patterns & excluded
+    assert not patterns & {"*.md"}
 
 
 def test_mlflow_service_exists(compose: dict[str, Any]) -> None:

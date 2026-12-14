@@ -7,6 +7,8 @@ authors = [
     { name = "Jose Luis Orozco", email = "joselulogo2@gmail.com" }
 ]
 requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
 # Core = everything the inference API needs at runtime, and nothing else. The serving Docker
 # image installs exactly this, which is what makes "the API does not depend on MLflow" a fact
 # rather than a claim (tests/api/test_import_isolation.py enforces it).

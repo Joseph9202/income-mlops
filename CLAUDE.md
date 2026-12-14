@@ -395,6 +395,42 @@ Packaging fix found here: the distribution had **no `py.typed` marker**, so mypy
 imported it as a module object. Adding `src/income_mlops/py.typed` (verified present in the
 built wheel) turned up 218 further type errors that had never been checked.
 
+## Documentation (Phase 11)
+
+Four documents, each with one job, so none of them repeats another:
+
+| File | Audience and job |
+| --- | --- |
+| `README.md` | Two-minute read: problem, test results, Mermaid pipeline diagram, three-command quick start, layout, decisions table, limitations, next steps |
+| `docs/problem_statement.md` | Why PR-AUC, the cost-of-error table, the success criterion (written in Phase 1) |
+| `docs/eda_summary.md` | The finding behind each feature decision (Phase 2) |
+| `docs/model_card.md` | Mitchell et al. structure: intended use, **out-of-scope uses**, per-group metrics, ethical considerations, caveats |
+| `docs/decisions.md` | Ten ADRs, each naming the rejected alternative and the evidence that settled it |
+
+Decisions recorded here rather than left implicit:
+
+- **The README leads with what the gate measured, not with the model.** The LightGBM-vs-logistic
+  table includes the one row where LightGBM *loses* (recall, -0.0086) and says what the trade buys
+  (279 fewer wasted calls for 15 more lost sales). A results table that only shows wins is the
+  thing an interviewer discounts.
+- **The Mermaid diagram was rendered before being committed**, with `@mermaid-js/mermaid-cli`
+  driving the system Chrome. The first version was `flowchart LR` with `direction TB` subgraphs:
+  Mermaid **ignores a subgraph's direction when edges cross its boundary**, so it laid out 1 400 px
+  wide by 165 px tall — scaled to GitHub's column width, the labels would have been ~6 px. The
+  committed version is `flowchart TB` with fewer nodes, 681 × 1 291. Node fills also carry an
+  explicit `color:`, because GitHub's dark theme would otherwise put white label text on a light
+  fill.
+- **ADR-010 exists to keep a known defect visible.** `most_frequent` categorical imputation
+  destroys informative missingness (positive rate 0.097 vs 0.248). Fixing it at documentation time
+  would have invalidated every reported number, so it is recorded as accepted-with-a-known-cost and
+  listed first in the README's next steps.
+- **`LICENSE` was missing.** The README had claimed MIT since Phase 0 with no licence file and no
+  `license` field in `pyproject.toml`. Both now exist, and because `license-files = ["LICENSE"]`
+  makes the wheel build depend on the file, the Dockerfile needed `COPY README.md LICENSE ./` — the
+  same defect class that broke the Phase 8 image build on a missing `README.md`.
+  `tests/unit/test_compose_config.py` now derives the required files **from `pyproject.toml`**
+  instead of hardcoding `README.md`, so adding a third metadata file cannot reintroduce it.
+
 ## Phase status
 
 | Phase | Scope | Status |
@@ -410,4 +446,6 @@ built wheel) turned up 218 further type errors that had never been checked.
 | 8 | Docker multi-stage + compose | ✅ Done |
 | 9 | GitHub Actions CI | ✅ Done |
 | 10 | Drift monitoring (PSI) | ✅ Done |
-| 11 | README, model card, ADRs | ⬜ Pending |
+| 11 | README, model card, ADRs | ✅ Done |
+
+All eleven phases are complete.

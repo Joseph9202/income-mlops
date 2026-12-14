@@ -19,10 +19,11 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
-# Only then the project itself. README.md is required because `pyproject.toml` declares it as
-# the package readme, so the wheel build fails without it; it belongs in this layer rather than
-# the dependency layer above so that editing it does not force a dependency re-resolution.
-COPY README.md ./
+# Only then the project itself. README.md and LICENSE are required because `pyproject.toml`
+# declares them as the package readme and license files, so the wheel build fails without them;
+# they belong in this layer rather than the dependency layer above so that editing them does not
+# force a dependency re-resolution.
+COPY README.md LICENSE ./
 COPY src/ ./src/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
