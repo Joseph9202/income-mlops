@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "End-to-end MLOps project predicting whether annual income exceeds 50K USD from census data."
 readme = "README.md"
 authors = [
-    { name = "Jose Luis Orozco", email = "joselulogo2@gmail.com" }
+    { name = "Jose Luis Orozco" }
 ]
 requires-python = ">=3.12,<3.13"
 license = "MIT"
